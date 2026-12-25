@@ -193,26 +193,27 @@ export function TripListPage({
         </div>
       </section>
 
-      {/* Reserved Import/Export Entry */}
-      <section className="tg-card tg-slot-card" aria-label="导入导出预留入口">
+      {/* Package Import / Export Entry */}
+      <section className="tg-card" aria-label="旅行包导入导出入口">
         <div className="tg-inline-header">
           <div>
-            <p className="tg-eyebrow">Open Package · Reserved Slot</p>
+            <p className="tg-eyebrow">Open Package · Import & Export</p>
             <h2 className="tg-section-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <IconPackage size={19} />
-              导览包导入与导出
+              旅行包导入与导出
             </h2>
           </div>
           <button
             type="button"
-            className="tg-btn tg-btn-sm"
+            className="tg-btn tg-btn-sm tg-btn-primary"
             onClick={onOpenImportExportHint}
+            data-testid="trips-open-transfer-btn"
           >
-            查看规范说明
+            打开导入导出
           </button>
         </div>
         <p className="tg-subtitle" style={{ marginTop: 8 }}>
-          ZIP 打包导入导览包、导出完整旅途包与非破坏性导回回忆包将在独立节点接入（格式契约见 docs/package-spec.md）。
+          导入行前导览包（ZIP/JSON）、一键导出双友好旅行包（含 AGENT_DIGEST.md 与归类媒体）、非破坏性导回 Agent 整理回忆，并支持一键复制规范提示词（详见 docs/package-spec.md）。
         </p>
       </section>
 

@@ -8,6 +8,8 @@ import './styles/layout.css';
 import './styles/guide.css';
 import './styles/map.css';
 import './styles/notes.css';
+import './styles/memory.css';
+import './styles/transfer.css';
 import App from './App.tsx';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

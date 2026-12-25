@@ -4,13 +4,15 @@ import { Toast } from './components/common/Toast.tsx';
 import { AppShell } from './components/layout/AppShell.tsx';
 import type { AppTab } from './components/layout/types.ts';
 import { JournalEntryEditor } from './components/notes/JournalEntryEditor.tsx';
+import { TransferModal } from './components/transfer/TransferModal.tsx';
+import type { TransferModalInitialView } from './components/transfer/TransferModal.tsx';
 import { ThemeSwitcherModal } from './components/trips/ThemeSwitcherModal.tsx';
 import { SAMPLE_ROME_TRIP, createSampleRomeMedia } from './data/index.ts';
 import { GuidePage } from './pages/GuidePage.tsx';
 import { LogisticsPage } from './pages/LogisticsPage.tsx';
 import { MapPage } from './pages/MapPage.tsx';
+import { MemoryPage } from './pages/MemoryPage.tsx';
 import { NotesPage } from './pages/NotesPage.tsx';
-import { ReservedSlotPage } from './pages/ReservedSlotPage.tsx';
 import { StopDetailPage } from './pages/StopDetailPage.tsx';
 import { TripListPage } from './pages/TripListPage.tsx';
 import { createDefaultSyncAdapter, createTripStorage } from './storage/index.ts';
@@ -99,6 +101,8 @@ export function App({
   const [showQuickNoteModal, setShowQuickNoteModal] = useState(false);
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
+  const [transferInitialView, setTransferInitialView] =
+    useState<TransferModalInitialView>('main');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const tripsRef = useRef<TripArchive[]>([]);
@@ -667,6 +671,49 @@ export function App({
     setActiveTab('journal');
   }, []);
 
+  const handleOpenTransferModal = useCallback(
+    (initialView: TransferModalInitialView = 'main') => {
+      setTransferInitialView(initialView);
+      setShowImportExportModal(true);
+    },
+    []
+  );
+
+  const handleTripImported = useCallback(
+    async (importedTrip: TripArchive, message: string) => {
+      await enqueuePersist(async () => {
+        const refreshed = await storage.listTrips();
+        tripsRef.current = refreshed;
+        activeTripIdRef.current = importedTrip.meta.id;
+        setTrips(refreshed);
+        setActiveTripId(importedTrip.meta.id);
+        setActiveCityId(null);
+        setSelectedPlaceId(null);
+        setSelectedDayNumber(importedTrip.guide.days[0]?.dayNumber ?? 1);
+        setActiveTab('guide');
+        setShowImportExportModal(false);
+        showToast(message);
+      });
+    },
+    [enqueuePersist, storage, showToast]
+  );
+
+  const handleMemoryMerged = useCallback(
+    async (updatedTrip: TripArchive, message: string) => {
+      await enqueuePersist(async () => {
+        const refreshed = await storage.listTrips();
+        tripsRef.current = refreshed;
+        activeTripIdRef.current = updatedTrip.meta.id;
+        setTrips(refreshed);
+        setActiveTripId(updatedTrip.meta.id);
+        setActiveTab('memory');
+        setShowImportExportModal(false);
+        showToast(message);
+      });
+    },
+    [enqueuePersist, storage, showToast]
+  );
+
   const handleSelectTab = useCallback((tab: AppTab) => {
     setActiveTab(tab);
     if (tab !== 'guide') {
@@ -710,7 +757,7 @@ export function App({
         onBack={() => setSelectedPlaceId(null)}
         onSelectTab={handleSelectTab}
         onOpenThemeSwitcher={() => setShowThemeModal(true)}
-        onOpenImportExportHint={() => setShowImportExportModal(true)}
+        onOpenImportExportHint={() => handleOpenTransferModal('main')}
         onOpenQuickNote={() => setShowQuickNoteModal(true)}
       >
         {activeTab === 'guide' && selectedPlace && (
@@ -780,7 +827,7 @@ export function App({
             onCreateTrip={handleCreateTrip}
             onDeleteTrip={handleDeleteTrip}
             onChangeTripTheme={handleChangeTripTheme}
-            onOpenImportExportHint={() => setShowImportExportModal(true)}
+            onOpenImportExportHint={() => handleOpenTransferModal('main')}
           />
         )}
 
@@ -818,10 +865,13 @@ export function App({
         )}
 
         {activeTab === 'memory' && (
-          <ReservedSlotPage
-            kind="memory"
+          <MemoryPage
             trip={activeTrip}
-            onReturnToGuide={() => handleSelectTab('guide')}
+            storage={storage}
+            onLocatePlaceOnMap={handleLocatePlaceOnMap}
+            onOpenPlaceDetail={handleOpenPlaceFromMap}
+            onOpenNotesPage={() => handleSelectTab('journal')}
+            onOpenTransferModal={handleOpenTransferModal}
           />
         )}
       </AppShell>
@@ -864,27 +914,18 @@ export function App({
       )}
 
       {showImportExportModal && (
-        <Modal
-          title="导览包导入与导出（预留入口）"
+        <TransferModal
+          activeTrip={activeTrip}
+          trips={trips}
+          storage={storage}
+          syncAdapter={syncAdapter}
+          initialView={transferInitialView}
+          onTripImported={handleTripImported}
+          onMemoryMerged={handleMemoryMerged}
+          onOpenMemoryTab={() => handleSelectTab('memory')}
+          onToast={showToast}
           onClose={() => setShowImportExportModal(false)}
-          testId="import-export-modal"
-        >
-          <p className="tg-subtitle" style={{ marginBottom: 'var(--tg-space-3)' }}>
-            ZIP 打包导入行前导览包（guide-package）、导出完整旅途包（trip-export）及非破坏性导回回忆包（memory-import）将在后续独立节点接入。
-          </p>
-          <p className="tg-meta-note" style={{ marginBottom: 'var(--tg-space-4)' }}>
-            当前同步模式：{syncAdapter.displayName} · 开放规范版本：Schema v{activeTrip.schemaVersion}（详见 docs/package-spec.md）
-          </p>
-          <div className="tg-form-actions">
-            <button
-              type="button"
-              className="tg-btn tg-btn-primary"
-              onClick={() => setShowImportExportModal(false)}
-            >
-              知道了
-            </button>
-          </div>
-        </Modal>
+        />
       )}
 
       <Toast message={toastMessage} />

@@ -50,7 +50,6 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     id: 'memory',
     label: '回忆',
     shortLabel: '回忆',
-    reserved: true,
     icon: (p) => <IconSparkles {...p} />
   }
 ];
@@ -147,7 +146,7 @@ export function AppShell({
             data-testid="sidebar-import-export-btn"
           >
             <IconPackage size={16} />
-            <span>导入 / 导出（预留）</span>
+            <span>导入 / 导出</span>
           </button>
         </div>
       </aside>

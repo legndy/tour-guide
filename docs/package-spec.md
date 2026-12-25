@@ -12,7 +12,7 @@
    - **现场记录层（`journal`）**：旅途中随手记录的文字、照片与语音索引，既可绑定到具体景点/看点，也可作为独立自由随笔或临时发现的新地点，全部保留真实时间戳。
    - **回忆层（`memory`）**：旅途结束后由外部 Agent 或人工整理生成的精编游记与章节回顾。
 2. **回忆合并保留原始数据**：导回「事后整理回忆导回包（`memory-import`）」时，系统**仅写入或更新 `memory` 层与 `meta.updatedAt`**，严禁修改、删除或覆盖 `guide` 层与 `journal` 层中的任何原始导览、现场笔记、原始照片或录音文件。
-3. **纯离线静态资产**：导览包内所有配图、手绘底图与导出的照片/语音全部使用包内相对路径（如 `assets/...`、`media/...`），不依赖联网外链。
+3. **纯离线静态资产**：导览包内所有配图、手绘底图与导出的照片/语音全部使用包内相对路径（如 `assets/...`、`photos/...`、`audio/...`；导入器兼容旧版 `media/...`），不依赖联网外链。
 
 ---
 
@@ -149,17 +149,22 @@ my-trip-guide.zip
 
 用于旅途中备份，或在旅途结束后完整交给任意外部 Agent 整理成回忆游记。
 
-**目录结构约定**：
+**目录结构约定（双友好旅行包）**：
 
 ```text
 rome-vatican-2026-export.zip
-├── trip.json               # 必填：TripExportDocument 根文档
-├── assets/                 # 可选：原导览层静态配图与手绘底图
+├── trip.json                  # 必填：TripExportDocument 根文档（无损可再导入）
+├── AGENT_DIGEST.md            # 自动生成：人类与外部 Agent 直读汇总（按日程与真实时间戳梳理）
+├── HOW_TO_CURATE_MEMORY.md    # 自动生成：整理并导回回忆包的简明说明与标准提示词
+├── assets/                    # 可选：原导览层静态配图、手绘底图与补充插图
 │   └── bernini-baldacchino.svg
-└── media/                  # 可选：现场记录层拍摄的照片与录制的语音原始文件
-    ├── photo-001.jpg
-    └── voice-002.webm
+├── photos/                    # 可选：按日期、天数与地点可读命名的现场照片
+│   └── 2026-05-12_day02_st-peters-basilica_01-baldacchino-morning-light.svg
+└── audio/                     # 可选：按日期、天数与地点可读命名的原声语音
+    └── 2026-05-12_day02_freeform_01-tiber-sunset-accordion.wav
 ```
+
+> 兼容说明：导出包优先将照片与语音直接归类至 `photos/` 与 `audio/` 并写入 `journal.media[].packagePath`（避免重复拷贝）；导入器同时向后兼容早期 `media/` 目录约定。
 
 **顶层字段（`TripExportDocument`）**：
 
@@ -175,7 +180,7 @@ rome-vatican-2026-export.zip
   - 可选：`dayNumber`、`placeId`（绑定导览层地点，若填写须存在于 `guide.places`）、`highlightId`（绑定景点内具体看点；若同时填写 `placeId` 须隶属于该地点的 `highlights`，否则须存在于 `guide.places[].highlights`）、`adHocPlaceName`（未在导览中预设的临时新地点名称）、`coordinates`、`title`、`mood`、`tags`
 - `media`: `MediaAttachment[]`
   - 必填：`id`、`kind`（`"photo" | "audio"`）、`mimeType`、`fileName`、`capturedAt`
-  - 可选：`byteSize`、`durationSec`（语音时长秒数）、`width`、`height`、`caption`、`packagePath`（导出包内相对路径，如 `"media/photo-001.jpg"`）
+  - 可选：`byteSize`、`durationSec`（语音时长秒数）、`width`、`height`、`caption`、`packagePath`（导出包内相对路径，如 `"photos/2026-05-12_day02_st-peters-basilica_01-baldacchino-morning-light.svg"`、`"audio/2026-05-12_day02_freeform_01-tiber-sunset-accordion.wav"`；导入器兼容旧版 `"media/..."`）
 
 ---
 
@@ -214,7 +219,7 @@ rome-vatican-2026-memory.zip
 ## 4. 离线图片与音频放置规则
 
 1. **导览插图与手绘底图**：统一放在包内 `assets/` 目录，JSON 中使用相对路径（如 `"assets/st-peters-basilica.svg"`）。内置示范行程的导览配图与手绘底图位于 `public/sample/`（页面按 `./sample/` 引用），由 PWA Service Worker 按静态资源模式（`js` / `css` / `html` / `ico` / `png` / `svg` / `webp` / `woff2` / `json`）离线预缓存。
-2. **现场照片与语音**：导出时统一放在 `media/` 目录，并在 `journal.media[]` 中通过 `packagePath`（如 `"media/tiber-sunset-accordion.wav"`）与 `id` 建立一一映射；内置示范行程的示例现场图片（SVG）与语音（PCM WAV）在首次冷启动时直接以二进制 Blob 写入本地 IndexedDB。
+2. **现场照片与语音**：导出时优先按日期/天数/地点归类命名至 `photos/` 与 `audio/` 目录，并在 `journal.media[]` 中通过 `packagePath`（例如 `"photos/2026-05-12_day02_st-peters-basilica_01-baldacchino-morning-light.svg"`、`"audio/2026-05-12_day02_freeform_01-tiber-sunset-accordion.wav"`）与 `id` 建立一一映射；导入器同时兼容旧版 `media/` 路径（如 `"media/tiber-sunset-accordion.wav"`）。内置示范行程的示例现场图片（SVG）与语音（PCM WAV）在首次冷启动时直接以二进制 Blob 写入本地 IndexedDB。
 3. **文件命名**：建议使用 ASCII 小写字母、数字与短横线（如 `bernini-baldacchino.svg`、`day2-voice-01.webm`），避免中文或空格引起跨平台解压编码问题。
 4. **格式建议**：图片推荐 `.webp` / `.jpg` / `.png` / `.svg`，语音推荐 `.webm` / `.wav` / `.m4a` / `.mp3` / `.ogg`，并在 `mimeType` 中如实声明。
 
@@ -247,7 +252,7 @@ rome-vatican-2026-memory.zip
 ### 模板 B：整理「旅途导出包」并生成「事后整理回忆导回包（`memory.json`）」
 
 ```text
-我会把这次旅行导出的 trip.json（以及现场照片/语音清单）发给你。请你作为旅行手账编辑，帮我整理生成一份符合 Tour Guide Schema v1.0.0 规范的事后整理回忆导回包 JSON（文件名为 memory.json）。
+我会把这次旅行导出的 trip.json（以及 AGENT_DIGEST.md 和现场照片/语音清单）发给你。请你作为旅行手账编辑，帮我整理生成一份符合 Tour Guide Schema v1.0.0 规范的事后整理回忆导回包 JSON（文件名为 memory.json）。
 
 整理要求：
 1. 忠于我在 journal.entries 中留下的真实感受、偶遇和时间戳，把零散的现场碎片、景点背景与旅途节奏串联成温润、克制、有画面感的个人游记，不要编造我没有去过的地点或虚假经历。
