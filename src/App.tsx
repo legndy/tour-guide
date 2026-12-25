@@ -35,7 +35,8 @@ import {
   deleteUnreferencedMedia,
   nowIsoString,
   pruneUnreferencedJournalMedia,
-  resolveEffectiveTheme
+  resolveEffectiveTheme,
+  resolveMemoryTheme
 } from './utils/index.ts';
 
 const DEFAULT_ACTIVE_TRIP_KEY = 'tg-active-trip-id';
@@ -180,8 +181,13 @@ export function App({
   );
 
   const effectiveTheme = useMemo(
-    () => (activeTrip ? resolveEffectiveTheme(activeTrip, activeCityId) : null),
-    [activeTrip, activeCityId]
+    () =>
+      activeTrip
+        ? activeTab === 'memory'
+          ? resolveMemoryTheme(activeTrip, activeCityId)
+          : resolveEffectiveTheme(activeTrip, activeCityId)
+        : null,
+    [activeTrip, activeCityId, activeTab]
   );
 
   // Sync effective theme (trip theme or city-level override) cleanly onto document root
@@ -321,6 +327,59 @@ export function App({
         showToast(`已切换并保存主题：${THEME_PRESETS[themeId].name}`);
       } catch (err) {
         showToast(`切换主题失败：${err instanceof Error ? err.message : '请稍后重试'}`);
+      }
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleChangeMemoryTheme = useCallback(
+    async (themeId: ThemeId | null) => {
+      try {
+        await persistTripUpdate((draft) => {
+          if (!draft.memory) return draft;
+          if (themeId === null) {
+            delete draft.memory.themeId;
+            delete draft.memory.themeOverride;
+          } else {
+            draft.memory.themeId = themeId;
+            delete draft.memory.themeOverride;
+          }
+          return draft;
+        });
+        showToast(
+          themeId === null
+            ? '回忆已恢复跟随行程主题'
+            : `已切换回忆独立风格：${THEME_PRESETS[themeId].name}`
+        );
+      } catch (err) {
+        showToast(`切换回忆风格失败：${err instanceof Error ? err.message : '请稍后重试'}`);
+      }
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleChangeMemorySectionTheme = useCallback(
+    async (sectionId: string, themeId: ThemeId | null) => {
+      try {
+        await persistTripUpdate((draft) => {
+          const section = draft.memory?.sections.find((s) => s.id === sectionId);
+          if (!section) return draft;
+          if (themeId === null) {
+            delete section.themeId;
+            delete section.themeOverride;
+          } else {
+            section.themeId = themeId;
+            delete section.themeOverride;
+          }
+          return draft;
+        });
+        showToast(
+          themeId === null
+            ? '本章已恢复跟随回忆风格'
+            : `已切换本章风格：${THEME_PRESETS[themeId].name}`
+        );
+      } catch (err) {
+        showToast(`切换章节风格失败：${err instanceof Error ? err.message : '请稍后重试'}`);
       }
     },
     [persistTripUpdate, showToast]
@@ -868,6 +927,12 @@ export function App({
           <MemoryPage
             trip={activeTrip}
             storage={storage}
+            baseMemoryTheme={{
+              themeId: effectiveTheme.themeId,
+              themeOverride: effectiveTheme.themeOverride
+            }}
+            onChangeMemoryTheme={handleChangeMemoryTheme}
+            onChangeMemorySectionTheme={handleChangeMemorySectionTheme}
             onLocatePlaceOnMap={handleLocatePlaceOnMap}
             onOpenPlaceDetail={handleOpenPlaceFromMap}
             onOpenNotesPage={() => handleSelectTab('journal')}

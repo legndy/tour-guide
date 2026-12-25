@@ -111,6 +111,92 @@
   padding-top: var(--tg-space-1);
 }
 
+/* Independent Memoir Theme Switcher Bar */
+.tg-memory-theme-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-2);
+  padding: var(--tg-space-3);
+  border-radius: var(--tg-radius-md);
+  background-color: var(--tg-bg-canvas);
+  border: 1px solid var(--tg-border-subtle);
+}
+
+.tg-memory-theme-label {
+  font-size: var(--tg-text-xs);
+  font-weight: 600;
+  color: var(--tg-text-muted);
+  letter-spacing: 0.04em;
+}
+
+.tg-memory-theme-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tg-memory-theme-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-border-subtle);
+  background-color: var(--tg-bg-surface);
+  color: var(--tg-text-secondary);
+  font-size: var(--tg-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--tg-transition-fast),
+    background-color var(--tg-transition-fast),
+    color var(--tg-transition-fast);
+}
+
+.tg-memory-theme-pill:hover {
+  border-color: var(--tg-accent-primary);
+  color: var(--tg-accent-primary);
+}
+
+.tg-memory-theme-pill-active {
+  border-color: var(--tg-accent-primary);
+  background-color: var(--tg-accent-soft);
+  color: var(--tg-accent-primary);
+  font-weight: 600;
+}
+
+.tg-memory-theme-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.tg-memory-section-theme-select {
+  margin-left: auto;
+  appearance: auto;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-border-subtle);
+  background-color: var(--tg-bg-canvas);
+  color: var(--tg-text-secondary);
+  font-family: var(--tg-font-body);
+  font-size: var(--tg-text-xs);
+  cursor: pointer;
+  transition: border-color var(--tg-transition-fast), color var(--tg-transition-fast);
+}
+
+.tg-memory-section-theme-select:hover,
+.tg-memory-section-theme-select:focus-visible {
+  border-color: var(--tg-accent-primary);
+  color: var(--tg-text-primary);
+  outline: none;
+}
+
 /* Chapter Jump Bar */
 .tg-memory-toc {
   display: flex;
@@ -165,6 +251,15 @@
   gap: var(--tg-space-4);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.tg-memory-chapter[data-section-themed='true'] {
+  color: var(--tg-text-primary);
+  font-family: var(--tg-font-body);
+  border-top: 3px solid var(--tg-accent-primary);
+  transition:
+    background-color var(--tg-transition-base),
+    border-color var(--tg-transition-base);
 }
 
 @media (min-width: 640px) {

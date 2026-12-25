@@ -122,11 +122,13 @@
     "subtitle": "副标题",
     "summary": "整趟旅行的回顾摘要",
     "organization": "by-day",
+    "themeId": "可选：回忆独立视觉主题（同上四个内置 themeId 之一）",
     "sections": [
       {
         "id": "mem-day-1",
         "dayNumber": 1,
         "title": "章节标题",
+        "themeId": "可选：该章节/地点的专属视觉主题",
         "pullQuote": "可选金句",
         "paragraphs": ["第一段正文", "第二段正文"],
         "placeIds": ["place-xxx"],

@@ -11,8 +11,18 @@ import { MediaImage } from '../components/common/MediaImage.tsx';
 import { ImageRefLightbox, MemorySectionCard } from '../components/memory/index.ts';
 import type { LightboxSlide } from '../components/memory/index.ts';
 import type { TripStorage } from '../storage/index.ts';
-import type { MemoryOrganization, TripArchive } from '../types/index.ts';
-import { formatJournalTimestamp } from '../utils/index.ts';
+import { THEME_LIST } from '../theme/index.ts';
+import type {
+  MemoryOrganization,
+  ThemeColorOverrides,
+  ThemeId,
+  TripArchive
+} from '../types/index.ts';
+import {
+  formatJournalTimestamp,
+  resolveMemorySectionTheme,
+  resolveMemoryTheme
+} from '../utils/index.ts';
 
 const ORGANIZATION_LABELS: Record<MemoryOrganization, string> = {
   'by-day': '按天回顾',
@@ -23,6 +33,12 @@ const ORGANIZATION_LABELS: Record<MemoryOrganization, string> = {
 export interface MemoryPageProps {
   trip: TripArchive;
   storage: TripStorage;
+  baseMemoryTheme?: {
+    themeId: ThemeId;
+    themeOverride?: ThemeColorOverrides;
+  };
+  onChangeMemoryTheme?: (themeId: ThemeId | null) => void;
+  onChangeMemorySectionTheme?: (sectionId: string, themeId: ThemeId | null) => void;
   onLocatePlaceOnMap: (placeId: string) => void;
   onOpenPlaceDetail?: (placeId: string) => void;
   onOpenNotesPage: () => void;
@@ -36,6 +52,9 @@ export interface MemoryPageProps {
 export function MemoryPage({
   trip,
   storage,
+  baseMemoryTheme,
+  onChangeMemoryTheme,
+  onChangeMemorySectionTheme,
   onLocatePlaceOnMap,
   onOpenPlaceDetail,
   onOpenNotesPage,
@@ -188,6 +207,8 @@ export function MemoryPage({
   const totalLinkedPlacesCount = new Set(
     memory.sections.flatMap((s) => s.placeIds ?? [])
   ).size;
+  const resolvedMemoryTheme = baseMemoryTheme ?? resolveMemoryTheme(trip, null);
+  const followsTripTheme = !memory.themeId && !memory.themeOverride;
 
   return (
     <div className="tg-memory-page" data-testid="memory-page" data-slot="memory-mount">
@@ -254,6 +275,48 @@ export function MemoryPage({
             </p>
           )}
 
+          {onChangeMemoryTheme && (
+            <div
+              className="tg-memory-theme-bar"
+              role="group"
+              aria-label="回忆独立风格"
+              data-testid="memory-theme-bar"
+            >
+              <span className="tg-memory-theme-label">回忆独立风格</span>
+              <div className="tg-memory-theme-pills">
+                <button
+                  type="button"
+                  className={`tg-memory-theme-pill${followsTripTheme ? ' tg-memory-theme-pill-active' : ''}`}
+                  aria-pressed={followsTripTheme}
+                  onClick={() => onChangeMemoryTheme(null)}
+                  data-testid="memory-theme-follow-trip"
+                >
+                  跟随行程
+                </button>
+                {THEME_LIST.map((preset) => {
+                  const isActive = memory.themeId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`tg-memory-theme-pill${isActive ? ' tg-memory-theme-pill-active' : ''}`}
+                      aria-pressed={isActive}
+                      onClick={() => onChangeMemoryTheme(preset.id)}
+                      data-testid={`memory-theme-opt-${preset.id}`}
+                    >
+                      <span
+                        className="tg-memory-theme-swatch"
+                        style={{ backgroundColor: preset.tokens['--tg-accent-primary'] }}
+                        aria-hidden="true"
+                      />
+                      <span>{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="tg-memory-cover-actions">
             <button
               type="button"
@@ -311,6 +374,12 @@ export function MemoryPage({
           section={section}
           index={idx}
           storage={storage}
+          sectionTheme={resolveMemorySectionTheme(section, resolvedMemoryTheme)}
+          onChangeSectionTheme={
+            onChangeMemorySectionTheme
+              ? (themeId) => onChangeMemorySectionTheme(section.id, themeId)
+              : undefined
+          }
           placesById={placesById}
           entriesById={entriesById}
           mediaById={mediaById}

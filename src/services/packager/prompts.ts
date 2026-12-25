@@ -32,8 +32,8 @@ export const MEMORY_AGENT_PROMPT = `我会把这次旅行导出的 trip.json（�
    - packageKind: "memory-import"
    - exportedAt: 当前 ISO 8601 时间戳
    - tripId: 与输入 trip.json 中 trip.meta.id 完全一致
-   - memory: 对象，包含 title、subtitle、summary、organization ("by-day" | "by-theme" | "mixed")、sections (非空数组)、importMeta ({ importedAt, curatedBy, sourcePackageVersion: "${CURRENT_SCHEMA_VERSION}", notes })
-3. sections 中每个章节包含：id、title、dayNumber 或 themeLabel、paragraphs（至少 1 段非空文字）、pullQuote（可选金句），并通过 placeIds、journalEntryIds、featuredMediaIds（以及 featuredImages[].mediaId）准确引用输入 trip.json 中原本存在的 ID（严禁修改或杜撰原始 ID）。
+   - memory: 对象，包含 title、subtitle、summary、organization ("by-day" | "by-theme" | "mixed")、sections (非空数组)、importMeta ({ importedAt, curatedBy, sourcePackageVersion: "${CURRENT_SCHEMA_VERSION}", notes })；可按需附带独立的 themeId（从 ${THEME_IDS.map((t) => `"${t}"`).join(' | ')} 中选择）与 themeOverride
+3. sections 中每个章节包含：id、title、dayNumber 或 themeLabel、paragraphs（至少 1 段非空文字）、pullQuote（可选金句），可按需为单个地点/章节指定专属 themeId 与 themeOverride，并通过 placeIds、journalEntryIds、featuredMediaIds（以及 featuredImages[].mediaId）准确引用输入 trip.json 中原本存在的 ID（严禁修改或杜撰原始 ID）。
 4. 本文件导回后将与原始导览层、原始现场笔记和照片/录音并存，不会覆盖原始数据。请直接输出完整合法的纯 JSON。`;
 
 /** Build the concise guide bundled inside exported ZIPs so any external Agent can return a valid memory package. */

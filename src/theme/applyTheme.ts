@@ -6,6 +6,29 @@ import {
 } from './presets.ts';
 import type { ThemePreset, ThemeTokenName } from './presets.ts';
 
+/**
+ * Convert optional semantic color overrides into an inline CSS custom property map
+ * suitable for scoping onto a React element (e.g., an individually themed memoir chapter).
+ */
+export function buildThemeOverrideStyle(
+  override?: ThemeColorOverrides
+): Record<string, string> | undefined {
+  if (!override) return undefined;
+  const style: Record<string, string> = {};
+  let hasAny = false;
+
+  for (const [key, value] of Object.entries(override) as Array<
+    [keyof ThemeColorOverrides, string | undefined]
+  >) {
+    if (value && value.trim().length > 0 && key in OVERRIDE_TOKEN_MAP) {
+      style[OVERRIDE_TOKEN_MAP[key]] = value.trim();
+      hasAny = true;
+    }
+  }
+
+  return hasAny ? style : undefined;
+}
+
 /** Resolve a ThemeId with optional trip-level overrides into a complete token dictionary. */
 export function resolveThemeTokens(
   themeId: ThemeId,

@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { TripStorage } from '../../storage/index.ts';
+import { THEME_LIST, buildThemeOverrideStyle } from '../../theme/index.ts';
 import type {
   JournalEntry,
   MediaAttachment,
   MemorySection,
-  Place
+  Place,
+  ThemeId
 } from '../../types/index.ts';
+import type { EffectiveMemorySectionTheme } from '../../utils/index.ts';
 import { formatByteSize, formatJournalTimestamp, toMediaSrc } from '../../utils/index.ts';
 import {
   IconChevronDown,
@@ -21,6 +24,8 @@ export interface MemorySectionCardProps {
   section: MemorySection;
   index: number;
   storage: TripStorage;
+  sectionTheme?: EffectiveMemorySectionTheme;
+  onChangeSectionTheme?: (themeId: ThemeId | null) => void;
   placesById: ReadonlyMap<string, Place>;
   entriesById: ReadonlyMap<string, JournalEntry>;
   mediaById: ReadonlyMap<string, MediaAttachment>;
@@ -38,6 +43,8 @@ export function MemorySectionCard({
   section,
   index,
   storage,
+  sectionTheme,
+  onChangeSectionTheme,
   placesById,
   entriesById,
   mediaById,
@@ -132,11 +139,19 @@ export function MemorySectionCard({
     return list;
   }, [section.journalEntryIds, entriesById]);
 
+  const isThemed = Boolean(sectionTheme?.customized);
+  const scopedOverrideStyle = isThemed
+    ? buildThemeOverrideStyle(sectionTheme?.themeOverride)
+    : undefined;
+
   return (
     <article
       id={`memory-section-${section.id}`}
       className="tg-memory-chapter"
       data-testid={`memory-section-${section.id}`}
+      data-theme={isThemed ? sectionTheme?.themeId : undefined}
+      data-section-themed={isThemed ? 'true' : undefined}
+      style={scopedOverrideStyle}
     >
       <header className="tg-memory-chapter-header">
         <div className="tg-memory-chapter-meta">
@@ -146,6 +161,25 @@ export function MemorySectionCard({
           )}
           {section.themeLabel && (
             <span className="tg-badge tg-badge-secondary">{section.themeLabel}</span>
+          )}
+          {onChangeSectionTheme && (
+            <select
+              className="tg-memory-section-theme-select"
+              aria-label="本章风格"
+              value={section.themeId ?? ''}
+              onChange={(e) => {
+                const next = e.target.value;
+                onChangeSectionTheme(next === '' ? null : (next as ThemeId));
+              }}
+              data-testid={`memory-section-theme-select-${section.id}`}
+            >
+              <option value="">跟随回忆风格</option>
+              {THEME_LIST.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  本章风格：{preset.name}
+                </option>
+              ))}
+            </select>
           )}
         </div>
         <h2 className="tg-memory-chapter-title">{section.title}</h2>

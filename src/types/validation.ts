@@ -838,6 +838,16 @@ function validateMemoryLayer(
       message: `organization 必须是: ${MEMORY_ORGANIZATIONS.join(', ')}`
     });
   }
+  if (
+    value.themeId !== undefined &&
+    (typeof value.themeId !== 'string' || !(THEME_IDS as readonly string[]).includes(value.themeId))
+  ) {
+    issues.push({
+      path: `${path}.themeId`,
+      message: `回忆录 themeId 必须是内置主题之一: ${THEME_IDS.join(', ')}`
+    });
+  }
+  validateThemeOverride(value.themeOverride, `${path}.themeOverride`, issues);
   if (!Array.isArray(value.sections) || value.sections.length === 0) {
     issues.push({ path: `${path}.sections`, message: 'memory.sections 必须是非空数组' });
   } else {
@@ -858,6 +868,16 @@ function validateMemoryLayer(
       if (!isNonEmptyString(sec.title)) {
         issues.push({ path: `${sPath}.title`, message: '章节标题 title 必须为非空字符串' });
       }
+      if (
+        sec.themeId !== undefined &&
+        (typeof sec.themeId !== 'string' || !(THEME_IDS as readonly string[]).includes(sec.themeId))
+      ) {
+        issues.push({
+          path: `${sPath}.themeId`,
+          message: `章节 themeId 必须是内置主题之一: ${THEME_IDS.join(', ')}`
+        });
+      }
+      validateThemeOverride(sec.themeOverride, `${sPath}.themeOverride`, issues);
       if (
         !Array.isArray(sec.paragraphs) ||
         sec.paragraphs.length === 0 ||

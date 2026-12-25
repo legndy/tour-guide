@@ -1,4 +1,5 @@
 import type { ImageRef, IsoDateTimeString } from './common.ts';
+import type { ThemeColorOverrides, ThemeId } from './theme.ts';
 
 export const MEMORY_ORGANIZATIONS = ['by-day', 'by-theme', 'mixed'] as const;
 
@@ -10,6 +11,10 @@ export interface MemorySection {
   title: string;
   dayNumber?: number;
   themeLabel?: string;
+  /** Optional chapter- or location-specific visual theme override inside Memoir mode. */
+  themeId?: ThemeId;
+  /** Optional chapter-level semantic color overrides. */
+  themeOverride?: ThemeColorOverrides;
   paragraphs: string[];
   pullQuote?: string;
   placeIds?: string[];
@@ -35,6 +40,10 @@ export interface MemoryLayer {
   subtitle?: string;
   summary: string;
   organization: MemoryOrganization;
+  /** Optional independent visual theme for the entire Memoir reading mode. */
+  themeId?: ThemeId;
+  /** Optional memoir-level semantic color overrides. */
+  themeOverride?: ThemeColorOverrides;
   sections: MemorySection[];
   importMeta?: MemoryImportMeta;
 }

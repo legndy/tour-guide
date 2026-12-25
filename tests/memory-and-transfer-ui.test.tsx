@@ -281,4 +281,120 @@ describe('Memory Reading Mode & Transfer Hub UI Flows', () => {
     expect(persisted?.journal.entries).toEqual(SAMPLE_ROME_TRIP.journal.entries);
     expect(persisted?.journal.media).toEqual(SAMPLE_ROME_TRIP.journal.media);
   });
+
+  it('supports independent memory theme switching, per-chapter theme overrides, and preserves them on import', async () => {
+    await mountApp();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('italy-terracotta');
+
+    // Open Memory tab
+    await act(async () => {
+      (container.querySelector('[data-testid="nav-memory"]') as HTMLButtonElement).click();
+    });
+    await waitForSelector(container, '[data-testid="memory-theme-bar"]');
+
+    // Switch Memory independent theme to japan-washi
+    await act(async () => {
+      (
+        container.querySelector('[data-testid="memory-theme-opt-japan-washi"]') as HTMLButtonElement
+      ).click();
+    });
+    await flushAsync(6);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('japan-washi');
+
+    // Switching back to Guide restores the trip theme (italy-terracotta)
+    await act(async () => {
+      (container.querySelector('[data-testid="nav-guide"]') as HTMLButtonElement).click();
+    });
+    await waitForSelector(container, '[data-testid="day-tab-1"]');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('italy-terracotta');
+
+    // Returning to Memory re-applies japan-washi
+    await act(async () => {
+      (container.querySelector('[data-testid="nav-memory"]') as HTMLButtonElement).click();
+    });
+    await waitForSelector(container, '[data-testid="memory-theme-bar"]');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('japan-washi');
+
+    // Apply per-chapter theme override (egypt-lapis) without overriding overall Memory theme
+    const sectionArticle = container.querySelector(
+      '[data-testid="memory-section-mem-sec-day2-vatican-tiber"]'
+    ) as HTMLElement;
+    const sectionSelect = container.querySelector(
+      '[data-testid="memory-section-theme-select-mem-sec-day2-vatican-tiber"]'
+    ) as HTMLSelectElement;
+    await act(async () => {
+      sectionSelect.value = 'egypt-lapis';
+      sectionSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flushAsync(6);
+    expect(sectionArticle.getAttribute('data-theme')).toBe('egypt-lapis');
+    expect(sectionArticle.getAttribute('data-section-themed')).toBe('true');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('japan-washi');
+
+    // Resetting chapter select restores default inheritance
+    await act(async () => {
+      sectionSelect.value = '';
+      sectionSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flushAsync(6);
+    expect(sectionArticle.getAttribute('data-theme')).toBeNull();
+    expect(sectionArticle.getAttribute('data-section-themed')).toBeNull();
+
+    // Verify persistence in IndexedDB
+    let persisted = await storage.getTrip(SAMPLE_ROME_TRIP.meta.id);
+    expect(persisted?.memory?.themeId).toBe('japan-washi');
+    expect(persisted?.memory?.sections[0].themeId).toBeUndefined();
+
+    // Importing a memory-import package with both memory.themeId and section.themeId preserves both
+    await act(async () => {
+      (
+        container.querySelector('[data-testid="memory-open-transfer-btn"]') as HTMLButtonElement
+      ).click();
+    });
+    await waitForSelector(container, '[data-testid="import-export-modal"]');
+
+    const themedMemoryDoc: MemoryImportDocument = {
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      packageKind: 'memory-import',
+      exportedAt: '2026-05-21T09:00:00+08:00',
+      tripId: SAMPLE_ROME_TRIP.meta.id,
+      memory: {
+        title: '罗马光影：双层独立风格',
+        summary: '回忆整体与章节分别拥有独立主题。',
+        organization: 'by-day',
+        themeId: 'modern-editorial',
+        sections: [
+          {
+            id: 'mem-themed-1',
+            dayNumber: 2,
+            title: '青铜华盖与暖金光柱',
+            themeId: 'egypt-lapis',
+            paragraphs: ['本章单独使用沙金青金石风格呈现。'],
+            placeIds: ['place-st-peters-basilica']
+          }
+        ]
+      }
+    };
+    const file = new File([JSON.stringify(themedMemoryDoc)], 'memory-themed.json', {
+      type: 'application/json'
+    });
+    const memoryInput = container.querySelector(
+      '[data-testid="import-memory-input"]'
+    ) as HTMLInputElement;
+    Object.defineProperty(memoryInput, 'files', { value: [file], configurable: true });
+    await act(async () => {
+      memoryInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await waitForSelector(container, '[data-testid="memory-section-mem-themed-1"]');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('modern-editorial');
+    expect(
+      container
+        .querySelector('[data-testid="memory-section-mem-themed-1"]')
+        ?.getAttribute('data-theme')
+    ).toBe('egypt-lapis');
+
+    persisted = await storage.getTrip(SAMPLE_ROME_TRIP.meta.id);
+    expect(persisted?.memory?.themeId).toBe('modern-editorial');
+    expect(persisted?.memory?.sections[0].themeId).toBe('egypt-lapis');
+  });
 });

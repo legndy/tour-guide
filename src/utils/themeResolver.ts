@@ -1,4 +1,10 @@
-import type { ThemeColorOverrides, ThemeId, TripArchive, TripCity } from '../types/index.ts';
+import type {
+  MemorySection,
+  ThemeColorOverrides,
+  ThemeId,
+  TripArchive,
+  TripCity
+} from '../types/index.ts';
 
 export interface EffectiveTheme {
   themeId: ThemeId;
@@ -8,11 +14,30 @@ export interface EffectiveTheme {
   cityName?: string;
 }
 
+export interface EffectiveMemoryTheme {
+  themeId: ThemeId;
+  themeOverride?: ThemeColorOverrides;
+  source: 'trip' | 'city' | 'memory';
+  cityId?: string;
+  cityName?: string;
+}
+
+export interface EffectiveMemorySectionTheme {
+  themeId: ThemeId;
+  themeOverride?: ThemeColorOverrides;
+  customized: boolean;
+}
+
+function hasThemeOverrideEntries(override?: ThemeColorOverrides): boolean {
+  if (!override) return false;
+  return Object.values(override).some((v) => typeof v === 'string' && v.trim().length > 0);
+}
+
 /** Check whether a city defines its own visual theme or color overrides. */
 export function cityHasThemeCustomization(city?: TripCity): boolean {
   if (!city) return false;
   if (city.themeId) return true;
-  if (city.themeOverride && Object.keys(city.themeOverride).length > 0) return true;
+  if (hasThemeOverrideEntries(city.themeOverride)) return true;
   return false;
 }
 
@@ -57,5 +82,67 @@ export function resolveEffectiveTheme(
     source: 'city',
     cityId: city.id,
     cityName: city.name
+  };
+}
+
+/**
+ * Resolve the effective visual theme for the Memory reading mode.
+ * Layers optional `trip.memory.themeId` / `trip.memory.themeOverride` on top of the active trip/city theme.
+ */
+export function resolveMemoryTheme(
+  trip: TripArchive,
+  activeCityId: string | null
+): EffectiveMemoryTheme {
+  const base = resolveEffectiveTheme(trip, activeCityId);
+  const memory = trip.memory;
+  if (!memory || (!memory.themeId && !hasThemeOverrideEntries(memory.themeOverride))) {
+    return base;
+  }
+
+  const nextThemeId = memory.themeId ?? base.themeId;
+  const switchesBaseTheme = memory.themeId !== undefined && memory.themeId !== base.themeId;
+  const mergedOverride = switchesBaseTheme
+    ? memory.themeOverride
+    : memory.themeOverride
+      ? { ...base.themeOverride, ...memory.themeOverride }
+      : base.themeOverride;
+
+  return {
+    themeId: nextThemeId,
+    themeOverride: mergedOverride,
+    source: 'memory',
+    cityId: base.cityId,
+    cityName: base.cityName
+  };
+}
+
+/**
+ * Resolve the visual theme for an individual chapter/location section inside Memoir mode.
+ */
+export function resolveMemorySectionTheme(
+  section: MemorySection,
+  baseMemoryTheme: Pick<EffectiveMemoryTheme, 'themeId' | 'themeOverride'>
+): EffectiveMemorySectionTheme {
+  if (!section.themeId && !hasThemeOverrideEntries(section.themeOverride)) {
+    return {
+      themeId: baseMemoryTheme.themeId,
+      themeOverride: baseMemoryTheme.themeOverride,
+      customized: false
+    };
+  }
+
+  const nextThemeId = section.themeId ?? baseMemoryTheme.themeId;
+  const switchesBaseTheme =
+    section.themeId !== undefined && section.themeId !== baseMemoryTheme.themeId;
+  const mergedOverride = switchesBaseTheme
+    ? section.themeOverride
+    : section.themeOverride
+      ? { ...baseMemoryTheme.themeOverride, ...section.themeOverride }
+      : baseMemoryTheme.themeOverride;
+
+  return {
+    themeId: nextThemeId,
+    themeOverride: mergedOverride,
+    customized: true
   };
 }

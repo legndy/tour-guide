@@ -297,4 +297,28 @@ describe('Three-Layer TripArchive Data Model & Validation', () => {
     expect(paths).toContain('guide.days[1].cityId');
     expect(paths).toContain('guide.accommodations[0].cityId');
   });
+
+  it('validates optional independent memory themeId/themeOverride and per-section themeId/themeOverride', () => {
+    const validTrip: TripArchive = structuredClone(SAMPLE_ROME_TRIP);
+    validTrip.memory!.themeId = 'japan-washi';
+    validTrip.memory!.themeOverride = { accentPrimary: '#2C4A6E' };
+    validTrip.memory!.sections[0].themeId = 'egypt-lapis';
+    validTrip.memory!.sections[0].themeOverride = { bgSurface: '#FBF5E6' };
+
+    expect(validateTripArchive(validTrip).ok).toBe(true);
+
+    const brokenTrip: TripArchive = structuredClone(SAMPLE_ROME_TRIP);
+    brokenTrip.memory!.themeId = 'invalid-memoir-theme' as TripArchive['meta']['themeId'];
+    brokenTrip.memory!.themeOverride = { unknownMemoryKey: '#123456' } as Record<string, string>;
+    brokenTrip.memory!.sections[0].themeId = 'invalid-section-theme' as TripArchive['meta']['themeId'];
+    brokenTrip.memory!.sections[0].themeOverride = { accentPrimary: '   ' };
+
+    const result = validateTripArchive(brokenTrip);
+    expect(result.ok).toBe(false);
+    const paths = result.issues.map((i) => i.path);
+    expect(paths).toContain('memory.themeId');
+    expect(paths).toContain('memory.themeOverride.unknownMemoryKey');
+    expect(paths).toContain('memory.sections[0].themeId');
+    expect(paths).toContain('memory.sections[0].themeOverride.accentPrimary');
+  });
 });

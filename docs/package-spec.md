@@ -204,10 +204,10 @@ rome-vatican-2026-memory.zip
 - `tripId`: 目标行程的 `meta.id`（必填，导回时严格校验与本地目标行程一致）
 - `memory`: `MemoryLayer` 对象（必填）
   - 必填：`title`、`summary`、`organization`（`"by-day" | "by-theme" | "mixed"`）、`sections`（非空数组）
-  - 可选：`subtitle`、`importMeta`（`{ importedAt, curatedBy?, sourcePackageVersion?, notes? }`）
+  - 可选：`subtitle`、`themeId`（回忆阅读模式独立视觉主题，须为内置主题之一；未填写时跟随行程/当前城市主题）、`themeOverride`（回忆级语义配色覆写）、`importMeta`（`{ importedAt, curatedBy?, sourcePackageVersion?, notes? }`）
   - `sections`（`MemorySection[]`）：
     - 必填：`id`、`title`、`paragraphs`（至少包含一段非空字符串的数组）
-    - 可选：`dayNumber`（按天组织时填写）、`themeLabel`（按主题组织时填写）、`pullQuote`（金句摘录）、`placeIds`（引用既有导览地点 ID）、`journalEntryIds`（引用既有现场随笔 ID）、`featuredMediaIds`（引用既有 `journal.media[].id` 精选照片/语音）、`featuredImages`（`ImageRef[]`，若含 `mediaId` 须存在于 `journal.media`）
+    - 可选：`dayNumber`（按天组织时填写）、`themeLabel`（按主题组织时填写）、`themeId`（单章节/单地点专属视觉主题，须为内置主题之一）、`themeOverride`（单章节级语义配色覆写）、`pullQuote`（金句摘录）、`placeIds`（引用既有导览地点 ID）、`journalEntryIds`（引用既有现场随笔 ID）、`featuredMediaIds`（引用既有 `journal.media[].id` 精选照片/语音）、`featuredImages`（`ImageRef[]`，若含 `mediaId` 须存在于 `journal.media`）
 
 **非破坏性合并原则**：
 
@@ -261,7 +261,7 @@ rome-vatican-2026-memory.zip
    - packageKind: "memory-import"
    - exportedAt: 当前 ISO 8601 时间戳
    - tripId: 与输入 trip.json 中 trip.meta.id 完全一致
-   - memory: 对象，包含 title、subtitle、summary、organization ("by-day" | "by-theme" | "mixed")、sections (非空数组)、importMeta ({ importedAt, curatedBy, sourcePackageVersion: "1.0.0", notes })
-3. sections 中每个章节包含：id、title、dayNumber 或 themeLabel、paragraphs（至少 1 段非空文字）、pullQuote（可选金句），并通过 placeIds、journalEntryIds、featuredMediaIds（以及 featuredImages[].mediaId）准确引用输入 trip.json 中原本存在的 ID（严禁修改或杜撰原始 ID）。
+   - memory: 对象，包含 title、subtitle、summary、organization ("by-day" | "by-theme" | "mixed")、sections (非空数组)、importMeta ({ importedAt, curatedBy, sourcePackageVersion: "1.0.0", notes })；可按需附带独立的 themeId（从 "italy-terracotta" | "japan-washi" | "egypt-lapis" | "modern-editorial" 中选择）与 themeOverride
+3. sections 中每个章节包含：id、title、dayNumber 或 themeLabel、paragraphs（至少 1 段非空文字）、pullQuote（可选金句），可按需为单个地点/章节指定专属 themeId 与 themeOverride，并通过 placeIds、journalEntryIds、featuredMediaIds（以及 featuredImages[].mediaId）准确引用输入 trip.json 中原本存在的 ID（严禁修改或杜撰原始 ID）。
 4. 本文件导回后将与原始导览层、原始现场笔记和照片/录音并存，不会覆盖原始数据。请直接输出完整合法的纯 JSON。
 ```
