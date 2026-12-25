@@ -1,41 +1,193 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="罗马手绘离线底图示例">
-  <rect width="800" height="600" fill="#EFE5D3"/>
-  <!-- Subtle parchment grid -->
-  <g stroke="#DFD2BC" stroke-width="1">
-    <line x1="0" y1="150" x2="800" y2="150"/><line x1="0" y1="300" x2="800" y2="300"/><line x1="0" y1="450" x2="800" y2="450"/>
-    <line x1="200" y1="0" x2="200" y2="600"/><line x1="400" y1="0" x2="400" y2="600"/><line x1="600" y1="0" x2="600" y2="600"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="罗马 WGS-84 对齐手绘风格基础底图">
+  <defs>
+    <!-- Subtle warm parchment paper dot texture -->
+    <pattern id="parchment-grain" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="7" r="0.7" fill="#C9B79B" opacity="0.45"/>
+      <circle cx="19" cy="17" r="0.55" fill="#BFA888" opacity="0.38"/>
+      <path d="M2 20 Q 12 18, 22 20" fill="none" stroke="#D9CBB3" stroke-width="0.45" opacity="0.45"/>
+    </pattern>
+    <!-- Soft green wash for Rome's historic hills & parks -->
+    <pattern id="park-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#96A884" stroke-width="1.2" opacity="0.42"/>
+    </pattern>
+    <clipPath id="map-inner-clip">
+      <rect x="14" y="14" width="772" height="572" rx="6"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base parchment canvas -->
+  <rect width="800" height="600" fill="#F1E7D5"/>
+  <rect width="800" height="600" fill="url(#parchment-grain)"/>
+
+  <g clip-path="url(#map-inner-clip)">
+    <!-- Soft elevation vignette wash -->
+    <ellipse cx="430" cy="300" rx="460" ry="330" fill="#F7EFE0" opacity="0.55"/>
+
+    <!-- WGS-84 aligned graticule (bounds: N 41.912, S 41.882, W 12.445, E 12.508) -->
+    <!-- Lat lines: 41.905 (y=140), 41.898 (y=280), 41.891 (y=420) -->
+    <!-- Lng lines: 12.460 (x=190.5), 12.475 (x=381.0), 12.490 (x=571.4) -->
+    <g stroke="#DCCCB2" stroke-width="0.9" stroke-dasharray="3 5" opacity="0.85">
+      <line x1="0" y1="140" x2="800" y2="140"/>
+      <line x1="0" y1="280" x2="800" y2="280"/>
+      <line x1="0" y1="420" x2="800" y2="420"/>
+      <line x1="190.5" y1="0" x2="190.5" y2="600"/>
+      <line x1="381" y1="0" x2="381" y2="600"/>
+      <line x1="571.4" y1="0" x2="571.4" y2="600"/>
+    </g>
+
+    <!-- Historic hills & parks projected from WGS-84 -->
+    <g>
+      <!-- Giardini Vaticani (west of St. Peter's & Vatican Museums: 41.900–41.907, 12.445–12.452) -->
+      <path d="M0 95 Q 52 92, 86 118 Q 102 156, 86 218 Q 52 248, 0 242 Z" fill="#C9D1B6" opacity="0.58"/>
+      <path d="M0 95 Q 52 92, 86 118 Q 102 156, 86 218 Q 52 248, 0 242 Z" fill="url(#park-hatch)"/>
+
+      <!-- Villa Borghese (north-east edge: 41.908–41.912, 12.480–12.499) -->
+      <path d="M442 0 Q 462 64, 535 76 Q 628 84, 682 42 L 690 0 Z" fill="#C9D1B6" opacity="0.52"/>
+      <path d="M442 0 Q 462 64, 535 76 Q 628 84, 682 42 L 690 0 Z" fill="url(#park-hatch)"/>
+
+      <!-- Parco Gianicolense & Villa Sciarra (Janiculum Hill: 41.883–41.894, 12.456–12.467) -->
+      <path d="M138 358 Q 198 340, 238 386 Q 262 436, 282 520 Q 252 586, 178 588 Q 126 560, 124 468 Z" fill="#C9D1B6" opacity="0.5"/>
+      <path d="M138 358 Q 198 340, 238 386 Q 262 436, 282 520 Q 252 586, 178 588 Q 126 560, 124 468 Z" fill="url(#park-hatch)"/>
+
+      <!-- Villa Doria Pamphili (far south-west: 41.882–41.891, 12.445–12.454) -->
+      <path d="M0 412 Q 66 408, 108 456 Q 128 532, 104 600 L 0 600 Z" fill="#C9D1B6" opacity="0.46"/>
+      <path d="M0 412 Q 66 408, 108 456 Q 128 532, 104 600 L 0 600 Z" fill="url(#park-hatch)"/>
+
+      <!-- Palatino / Circo Massimo / Colle Oppio green belt (south-east: 41.885–41.895, 12.484–12.499) -->
+      <path d="M498 346 Q 558 318, 636 334 Q 686 364, 678 446 Q 644 516, 560 526 Q 492 508, 488 432 Z" fill="#C9D1B6" opacity="0.45"/>
+      <path d="M498 346 Q 558 318, 636 334 Q 686 364, 678 446 Q 644 516, 560 526 Q 492 508, 488 432 Z" fill="url(#park-hatch)"/>
+
+      <!-- Gentle hill contour lines (hand-drawn cartographic feel) -->
+      <g fill="none" stroke="#B5A488" stroke-width="0.9" opacity="0.4">
+        <path d="M168 386 Q 210 398, 224 452 Q 218 518, 182 544"/>
+        <path d="M150 406 Q 186 418, 198 462 Q 190 502, 166 520"/>
+        <path d="M522 372 Q 584 352, 632 384 Q 644 432, 608 478"/>
+      </g>
+    </g>
+
+    <!-- Subtle old-city urban fabric blocks (warm stone tones, zero collision with pins) -->
+    <g fill="#E4D7C0" stroke="#D3C2A6" stroke-width="0.7" opacity="0.58">
+      <!-- Prati / north of Castel Sant'Angelo -->
+      <rect x="196" y="72" width="44" height="28" rx="3"/>
+      <rect x="252" y="68" width="52" height="32" rx="3"/>
+      <rect x="202" y="114" width="38" height="32" rx="3"/>
+      <rect x="254" y="112" width="48" height="28" rx="3"/>
+      <!-- Centro Storico (around Pantheon & Piazza Navona) -->
+      <polygon points="348,224 396,216 404,250 356,256"/>
+      <polygon points="424,226 474,230 468,266 420,262"/>
+      <polygon points="332,272 380,268 386,304 336,310"/>
+      <polygon points="422,282 478,286 474,322 418,318"/>
+      <polygon points="384,322 436,326 432,364 380,360"/>
+      <polygon points="326,324 358,322 356,344 322,346"/>
+      <!-- Trastevere (south-west of Tiber bend) -->
+      <polygon points="292,424 342,418 352,458 298,464"/>
+      <polygon points="304,478 362,472 368,512 310,516"/>
+      <polygon points="374,442 406,440 408,468 376,470"/>
+      <!-- Monti & Esquilino (west of Termini) -->
+      <polygon points="528,214 584,196 594,230 538,248"/>
+      <polygon points="546,262 608,246 618,284 556,298"/>
+      <polygon points="628,236 680,214 692,250 640,270"/>
+      <polygon points="642,158 708,148 716,184 650,192"/>
+      <polygon points="668,274 736,266 742,306 674,312"/>
+    </g>
+
+    <!-- Major historic avenues projected to WGS-84 -->
+    <g fill="none" stroke="#CBB799" stroke-width="2.1" stroke-linecap="round" opacity="0.65">
+      <!-- Via della Conciliazione (St. Peter's to Tiber/Castel Sant'Angelo) -->
+      <path d="M126 196 Q 204 196, 266 194"/>
+      <!-- Corso Vittorio Emanuele II -->
+      <path d="M242 222 Q 298 286, 360 326 Q 418 336, 488 336"/>
+      <!-- Via del Corso (north-south) -->
+      <path d="M412 20 L 424 148 L 444 268 L 472 332"/>
+      <!-- Via Nazionale (east-northeast toward Termini) -->
+      <path d="M486 306 Q 588 260, 706 218"/>
+      <!-- Via Giulia / Lungotevere spine -->
+      <path d="M246 250 Q 274 336, 314 398"/>
+      <!-- Viale di Trastevere -->
+      <path d="M352 436 Q 340 520, 326 600"/>
+    </g>
+
+    <!-- WGS-84 aligned Tiber River (Fiume Tevere) -->
+    <!-- Key real points:
+         (41.912, 12.4738) -> (366, 0)
+         (41.9060, 12.4728) -> (353, 120)
+         (41.9022, 12.4695) -> (311, 196)
+         (41.9012, 12.4658) -> (264, 216) [just south of Castel Sant'Angelo (270, 178)]
+         (41.9005, 12.4628) -> (226, 230)
+         (41.8965, 12.4648) -> (251, 310)
+         (41.8920, 12.4694) -> (310, 400) [west of Hotel Smeraldo (364, 352)]
+         (41.8906, 12.4775) -> (413, 428) [Isola Tiberina, north of Da Enzo (417, 478)]
+         (41.8886, 12.4800) -> (444, 468) [east of Da Enzo (417, 478)]
+         (41.8855, 12.4776) -> (414, 530)
+         (41.8820, 12.4748) -> (378, 600) -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Outer soft riverbank wash -->
+      <path
+        d="M368 -10 C362 62, 356 122, 324 176 C298 214, 248 202, 230 232 C214 260, 244 300, 268 342 C292 384, 306 402, 344 416 C378 428, 412 420, 434 446 C452 468, 444 504, 412 536 C392 558, 384 584, 376 612"
+        stroke="#C5D2D7"
+        stroke-width="34"
+        opacity="0.52"
+      />
+      <!-- Main Tiber channel -->
+      <path
+        d="M368 -10 C362 62, 356 122, 324 176 C298 214, 248 202, 230 232 C214 260, 244 300, 268 342 C292 384, 306 402, 344 416 C378 428, 412 420, 434 446 C452 468, 444 504, 412 536 C392 558, 384 584, 376 612"
+        stroke="#9DB4C0"
+        stroke-width="22"
+        opacity="0.88"
+      />
+      <!-- Delicate water ripple highlight -->
+      <path
+        d="M368 -10 C362 62, 356 122, 324 176 C298 214, 248 202, 230 232 C214 260, 244 300, 268 342 C292 384, 306 402, 344 416 C378 428, 412 420, 434 446 C452 468, 444 504, 412 536 C392 558, 384 584, 376 612"
+        stroke="#E8F0F3"
+        stroke-width="1.4"
+        stroke-dasharray="14 20"
+        opacity="0.7"
+      />
+    </g>
+
+    <!-- Isola Tiberina (Tiber Island) at (41.8906, 12.4775) -> (413, 428) -->
+    <ellipse cx="412" cy="432" rx="14" ry="6" transform="rotate(24 412 432)" fill="#EDE2CE" stroke="#859EAA" stroke-width="1.4"/>
+
+    <!-- Subtle bridge ticks across Tiber (pure geometric hints, no labels) -->
+    <g stroke="#B8A386" stroke-width="3.2" stroke-linecap="round" opacity="0.72">
+      <!-- Ponte Sant'Angelo -->
+      <line x1="268" y1="196" x2="274" y2="220"/>
+      <!-- Ponte Vittorio Emanuele II -->
+      <line x1="230" y1="218" x2="246" y2="240"/>
+      <!-- Ponte Sisto -->
+      <line x1="298" y1="386" x2="318" y2="412"/>
+      <!-- Ponte Fabricio / Cestio (Isola Tiberina) -->
+      <line x1="408" y1="418" x2="418" y2="446"/>
+    </g>
+
+    <!-- Subtle geographic river watermark & graticule coordinates (clear of all pins) -->
+    <text x="206" y="346" font-family="Georgia, serif" font-style="italic" font-size="11" fill="#5D7785" opacity="0.72" transform="rotate(56 206 346)">Fiume Tevere</text>
   </g>
-  <!-- Tiber River -->
-  <path d="M360 0 C385 110, 320 175, 295 250 C272 320, 345 380, 390 455 C425 512, 410 560, 385 600" fill="none" stroke="#9DB4C0" stroke-width="34" stroke-linecap="round"/>
-  <!-- Walking route line -->
-  <path d="M168 188 C230 198, 286 196, 336 218 C392 242, 456 266, 488 286 C468 354, 412 418, 362 456" fill="none" stroke="#B84A32" stroke-width="4" stroke-dasharray="10 8"/>
-  <!-- Landmarks -->
-  <g font-family="sans-serif" font-size="13" fill="#2B2118">
-    <circle cx="168" cy="188" r="9" fill="#B84A32" stroke="#FFFBF2" stroke-width="3"/>
-    <text x="112" y="168" font-weight="bold">圣伯多禄大教堂</text>
 
-    <circle cx="336" cy="218" r="8" fill="#5B6E47" stroke="#FFFBF2" stroke-width="3"/>
-    <text x="348" y="212">圣天使堡</text>
+  <!-- Double editorial postcard border -->
+  <rect x="14" y="14" width="772" height="572" rx="6" fill="none" stroke="#C6B195" stroke-width="1.8"/>
+  <rect x="20" y="20" width="760" height="560" rx="4" fill="none" stroke="#D9C8AE" stroke-width="0.9"/>
 
-    <circle cx="488" cy="286" r="8" fill="#B84A32" stroke="#FFFBF2" stroke-width="3"/>
-    <text x="502" y="290">万神殿</text>
-
-    <circle cx="448" cy="342" r="7" fill="#5B6E47" stroke="#FFFBF2" stroke-width="2.5"/>
-    <text x="462" y="346">Hotel Smeraldo</text>
-
-    <circle cx="362" cy="456" r="8" fill="#B84A32" stroke="#FFFBF2" stroke-width="3"/>
-    <text x="378" y="462">Da Enzo al 29 (特拉斯提弗列)</text>
-
-    <circle cx="696" cy="216" r="7" fill="#4D6B82" stroke="#FFFBF2" stroke-width="2.5"/>
-    <text x="646" y="198">Roma Termini</text>
+  <!-- Cartographic title cartouche (bottom-left quiet margin, clear of all pins) -->
+  <g id="title-cartouche" transform="translate(34, 496)">
+    <rect x="-6" y="-4" width="190" height="48" rx="3" fill="#FAF3E6" fill-opacity="0.82" stroke="#D9C8AE" stroke-width="0.9"/>
+    <text x="0" y="16" font-family="Georgia, serif" font-size="16" letter-spacing="1.4" fill="#2B2118" opacity="0.88">ROMA</text>
+    <line x1="0" y1="23" x2="178" y2="23" stroke="#C6B195" stroke-width="1"/>
+    <text x="0" y="36" font-family="Georgia, serif" font-size="9.5" letter-spacing="1.2" fill="#6F5D4A" opacity="0.82">ILLUSTRATED BASE MAP</text>
   </g>
-  <!-- Compass rose -->
-  <g transform="translate(718, 518)" stroke="#5C4B3B" stroke-width="1.8" fill="none">
-    <circle cx="0" cy="0" r="32"/>
-    <polygon points="0,-26 6,0 0,-6 -6,0" fill="#B84A32" stroke="none"/>
-    <polygon points="0,26 6,0 0,6 -6,0" fill="#5B6E47" stroke="none"/>
-    <text x="0" y="-36" text-anchor="middle" font-family="Georgia, serif" font-size="12" fill="#2B2118" stroke="none">N</text>
+
+  <!-- Corner WGS-84 coordinate ticks -->
+  <g font-family="Consolas, monospace" font-size="9.5" fill="#7D6B57" opacity="0.72">
+    <text x="766" y="38" text-anchor="end">41.912°N · 12.508°E</text>
+    <text x="34" y="566">41.882°N · 12.445°E</text>
   </g>
-  <rect x="14" y="14" width="772" height="572" fill="none" stroke="#C6B195" stroke-width="2"/>
-  <text x="32" y="46" font-family="Georgia, serif" font-size="18" fill="#2B2118">ROMA · HAND-DRAWN WALKING MAP</text>
+
+  <!-- Classic compass rose (bottom-right clear corner) -->
+  <g transform="translate(722, 514)" stroke="#5C4B3B" stroke-width="1.6" fill="none">
+    <circle cx="0" cy="0" r="30" fill="#FAF3E6" fill-opacity="0.78"/>
+    <circle cx="0" cy="0" r="24" stroke="#C6B195" stroke-width="0.9" stroke-dasharray="2 3"/>
+    <polygon points="0,-22 5.5,0 0,-5 -5.5,0" fill="#B84A32" stroke="none"/>
+    <polygon points="0,22 5.5,0 0,5 -5.5,0" fill="#5B6E47" stroke="none"/>
+    <text x="0" y="-34" text-anchor="middle" font-family="Georgia, serif" font-size="11.5" font-weight="bold" fill="#2B2118" stroke="none">N</text>
+  </g>
 </svg>

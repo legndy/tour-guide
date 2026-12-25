@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './components/common/Modal.tsx';
 import { Toast } from './components/common/Toast.tsx';
 import { AppShell } from './components/layout/AppShell.tsx';
@@ -7,6 +7,7 @@ import { ThemeSwitcherModal } from './components/trips/ThemeSwitcherModal.tsx';
 import { SAMPLE_ROME_TRIP, createSampleRomeMedia } from './data/index.ts';
 import { GuidePage } from './pages/GuidePage.tsx';
 import { LogisticsPage } from './pages/LogisticsPage.tsx';
+import { MapPage } from './pages/MapPage.tsx';
 import { ReservedSlotPage } from './pages/ReservedSlotPage.tsx';
 import { StopDetailPage } from './pages/StopDetailPage.tsx';
 import { TripListPage } from './pages/TripListPage.tsx';
@@ -16,6 +17,7 @@ import { THEME_PRESETS, applyTripTheme } from './theme/index.ts';
 import type {
   AccommodationItem,
   DayScheduleItem,
+  HandDrawnMapConfig,
   Place,
   ThemeId,
   TransportItem,
@@ -23,6 +25,7 @@ import type {
 } from './types/index.ts';
 import {
   collectReferencedMediaIds,
+  createEntityId,
   deleteUnreferencedMedia,
   nowIsoString,
   resolveEffectiveTheme
@@ -86,6 +89,7 @@ export function App({
   const [activeCityId, setActiveCityId] = useState<string | null>(null);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [mapFocusPlaceId, setMapFocusPlaceId] = useState<string | null>(null);
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -169,8 +173,9 @@ export function App({
     [activeTrip, activeCityId]
   );
 
-  // Sync effective theme (trip theme or city-level override) cleanly onto document root.
-  useEffect(() => {
+  // Sync effective theme (trip theme or city-level override) cleanly onto document root
+  // before child passive effects (e.g. Leaflet overlay redraw) read CSS variables.
+  useLayoutEffect(() => {
     if (!effectiveTheme) return;
     applyTripTheme(effectiveTheme.themeId, effectiveTheme.themeOverride);
   }, [effectiveTheme]);
@@ -482,6 +487,117 @@ export function App({
     [persistTripUpdate, showToast]
   );
 
+  const handleAddMapPlace = useCallback(
+    async (place: Place, dayNumber: number | null, scheduleItem?: DayScheduleItem) => {
+      await persistTripUpdate((draft) => {
+        draft.guide.places.push(place);
+        if (dayNumber !== null && scheduleItem) {
+          const day = draft.guide.days.find((d) => d.dayNumber === dayNumber);
+          if (day) {
+            day.items.push(scheduleItem);
+          }
+        }
+        return draft;
+      });
+      showToast(
+        dayNumber !== null
+          ? `已标记「${place.name}」并加入第 ${dayNumber} 天`
+          : `已在地图上标记「${place.name}」`
+      );
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleImportKmlPlaces = useCallback(
+    async (places: Place[], options: { dayNumber: number | null; cityId: string | null }) => {
+      if (places.length === 0) return;
+      await persistTripUpdate((draft) => {
+        const existingIds = new Set(draft.guide.places.map((p) => p.id));
+        const targetDay =
+          options.dayNumber !== null
+            ? draft.guide.days.find((d) => d.dayNumber === options.dayNumber)
+            : undefined;
+        const validCity =
+          options.cityId && draft.guide.cities?.some((c) => c.id === options.cityId)
+            ? options.cityId
+            : undefined;
+
+        for (const raw of places) {
+          let nextId = raw.id;
+          while (existingIds.has(nextId)) {
+            nextId = createEntityId('place-kml');
+          }
+          existingIds.add(nextId);
+          const { cityId: _ignoredCityId, ...rawWithoutCity } = raw;
+          const nextPlace: Place = {
+            ...rawWithoutCity,
+            id: nextId,
+            ...(validCity ? { cityId: validCity } : {})
+          };
+          draft.guide.places.push(nextPlace);
+          if (targetDay) {
+            targetDay.items.push({
+              id: createEntityId('item-kml'),
+              title: nextPlace.name,
+              placeId: nextId,
+              note: '通过 KML 批量导入'
+            });
+          }
+        }
+        return draft;
+      });
+      showToast(
+        options.dayNumber !== null
+          ? `已导入 ${places.length} 个地点并加入第 ${options.dayNumber} 天`
+          : `已成功导入 ${places.length} 个 KML 地点`
+      );
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleSaveHandDrawnMap = useCallback(
+    async (target: 'trip' | string, config: HandDrawnMapConfig | null) => {
+      await persistTripUpdate((draft) => {
+        if (target === 'trip') {
+          if (config) {
+            draft.meta.handDrawnMap = config;
+          } else {
+            delete draft.meta.handDrawnMap;
+          }
+        } else if (draft.guide.cities) {
+          const city = draft.guide.cities.find((c) => c.id === target);
+          if (city) {
+            if (config) {
+              city.handDrawnMap = config;
+            } else {
+              delete city.handDrawnMap;
+            }
+          }
+        }
+        return draft;
+      });
+      showToast(config ? '已保存并应用手绘底图' : '已移除手绘底图');
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleLocatePlaceOnMap = useCallback((placeId: string) => {
+    setSelectedPlaceId(null);
+    setMapFocusPlaceId(placeId);
+    setActiveTab('map');
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenPlaceFromMap = useCallback((placeId: string) => {
+    setActiveTab('guide');
+    setSelectedPlaceId(placeId);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
   const handleSelectTab = useCallback((tab: AppTab) => {
     setActiveTab(tab);
     if (tab !== 'guide') {
@@ -533,6 +649,7 @@ export function App({
             place={selectedPlace}
             storage={storage}
             onBack={() => setSelectedPlaceId(null)}
+            onLocateOnMap={() => handleLocatePlaceOnMap(selectedPlace.id)}
             onUpdatePlace={handleUpdatePlace}
             onMutatePlace={handleMutatePlace}
             onDeleteHighlight={handleDeleteHighlight}
@@ -590,7 +707,25 @@ export function App({
           />
         )}
 
-        {(activeTab === 'map' || activeTab === 'journal' || activeTab === 'memory') && (
+        {activeTab === 'map' && (
+          <MapPage
+            trip={activeTrip}
+            storage={storage}
+            effectiveThemeId={effectiveTheme.themeId}
+            effectiveThemeOverride={effectiveTheme.themeOverride}
+            activeCityId={activeCityId}
+            focusPlaceId={mapFocusPlaceId}
+            onClearFocusPlace={() => setMapFocusPlaceId(null)}
+            onSelectCity={setActiveCityId}
+            onOpenPlaceDetail={handleOpenPlaceFromMap}
+            onAddPlace={handleAddMapPlace}
+            onImportKmlPlaces={handleImportKmlPlaces}
+            onSaveHandDrawnMap={handleSaveHandDrawnMap}
+            onToast={showToast}
+          />
+        )}
+
+        {(activeTab === 'journal' || activeTab === 'memory') && (
           <ReservedSlotPage
             kind={activeTab}
             trip={activeTrip}

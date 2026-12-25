@@ -38,7 +38,7 @@ interface NavItemConfig {
 const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
   { id: 'guide', label: '每日导览', shortLabel: '导览', icon: (p) => <IconCompass {...p} /> },
   { id: 'logistics', label: '交通与酒店', shortLabel: '交通住宿', icon: (p) => <IconTrain {...p} /> },
-  { id: 'map', label: '地图', shortLabel: '地图', reserved: true, icon: (p) => <IconMap {...p} /> },
+  { id: 'map', label: '地图', shortLabel: '地图', icon: (p) => <IconMap {...p} /> },
   {
     id: 'journal',
     label: '随手记',
@@ -193,7 +193,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="tg-main-content">{children}</main>
+        <main className={`tg-main-content${activeTab === 'map' ? ' tg-main-content-map' : ''}`}>{children}</main>
 
         {/* Mobile bottom navigation bar */}
         <nav className="tg-bottom-nav" aria-label="底部主导航">

@@ -29,6 +29,7 @@ export interface StopDetailPageProps {
   place: Place;
   storage: TripStorage;
   onBack: () => void;
+  onLocateOnMap?: () => void;
   onUpdatePlace: (updated: Place) => Promise<void>;
   onMutatePlace?: (placeId: string, updater: (current: Place) => Place) => Promise<void>;
   onDeleteHighlight?: (placeId: string, highlightId: string) => Promise<void>;
@@ -40,6 +41,7 @@ export function StopDetailPage({
   place,
   storage,
   onBack,
+  onLocateOnMap,
   onUpdatePlace,
   onMutatePlace,
   onDeleteHighlight,
@@ -285,7 +287,7 @@ export function StopDetailPage({
 
         {place.description && <p className="tg-overview-text">{place.description}</p>}
 
-        {/* Quick Actions: External Google Maps + Copy */}
+        {/* Quick Actions: External Google Maps + Locate on Map + Copy */}
         <div className="tg-hero-actions">
           {navUrl && (
             <a
@@ -298,6 +300,17 @@ export function StopDetailPage({
               <IconNavigation size={16} />
               Google Maps 导航
             </a>
+          )}
+          {onLocateOnMap && (
+            <button
+              type="button"
+              className="tg-btn tg-btn-soft"
+              onClick={onLocateOnMap}
+              data-testid="detail-locate-map-btn"
+            >
+              <IconMapPin size={16} />
+              在地图上定位
+            </button>
           )}
           <button
             type="button"
