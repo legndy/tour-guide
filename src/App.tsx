@@ -1,56 +1,151 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from './components/common/Modal.tsx';
+import { Toast } from './components/common/Toast.tsx';
+import { AppShell } from './components/layout/AppShell.tsx';
+import type { AppTab } from './components/layout/types.ts';
+import { ThemeSwitcherModal } from './components/trips/ThemeSwitcherModal.tsx';
 import { SAMPLE_ROME_TRIP, createSampleRomeMedia } from './data/index.ts';
+import { GuidePage } from './pages/GuidePage.tsx';
+import { LogisticsPage } from './pages/LogisticsPage.tsx';
+import { ReservedSlotPage } from './pages/ReservedSlotPage.tsx';
+import { StopDetailPage } from './pages/StopDetailPage.tsx';
+import { TripListPage } from './pages/TripListPage.tsx';
 import { createDefaultSyncAdapter, createTripStorage } from './storage/index.ts';
-import { THEME_LIST, applyTripTheme } from './theme/index.ts';
-import type { ThemeId, TripArchive } from './types/index.ts';
+import type { SyncAdapter, TripStorage } from './storage/index.ts';
+import { THEME_PRESETS, applyTripTheme } from './theme/index.ts';
+import type {
+  AccommodationItem,
+  DayScheduleItem,
+  Place,
+  ThemeId,
+  TransportItem,
+  TripArchive
+} from './types/index.ts';
+import {
+  collectReferencedMediaIds,
+  deleteUnreferencedMedia,
+  nowIsoString,
+  resolveEffectiveTheme
+} from './utils/index.ts';
 
-export interface AppMountState {
-  status: 'loading' | 'ready' | 'error';
-  activeTrip: TripArchive | null;
-  seededOnBoot: boolean;
-  syncProviderLabel: string;
-  errorMessage?: string;
+const DEFAULT_ACTIVE_TRIP_KEY = 'tg-active-trip-id';
+
+function readStoredActiveTripId(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
 }
 
-export function App() {
-  const storage = useMemo(() => createTripStorage(), []);
-  const syncAdapter = useMemo(() => createDefaultSyncAdapter(), []);
+function writeStoredActiveTripId(key: string, tripId: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(key, tripId);
+    }
+  } catch {
+    // Ignore storage quota/privacy mode failures
+  }
+}
 
-  const [state, setState] = useState<AppMountState>({
-    status: 'loading',
-    activeTrip: null,
-    seededOnBoot: false,
-    syncProviderLabel: syncAdapter.displayName
-  });
-  const [previewThemeId, setPreviewThemeId] = useState<ThemeId>('italy-terracotta');
+function addDaysToDate(dateStr: string, offsetDays: number): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + offsetDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+export interface AppProps {
+  storage?: TripStorage;
+  syncAdapter?: SyncAdapter;
+  activeTripStorageKey?: string;
+}
+
+export function App({
+  storage: externalStorage,
+  syncAdapter: externalSyncAdapter,
+  activeTripStorageKey = DEFAULT_ACTIVE_TRIP_KEY
+}: AppProps = {}) {
+  const storage = useMemo(
+    () => externalStorage ?? createTripStorage(),
+    [externalStorage]
+  );
+  const ownsStorage = externalStorage === undefined;
+  const syncAdapter = useMemo(
+    () => externalSyncAdapter ?? createDefaultSyncAdapter(),
+    [externalSyncAdapter]
+  );
+
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [trips, setTrips] = useState<TripArchive[]>([]);
+  const [activeTripId, setActiveTripId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<AppTab>('guide');
+  const [activeCityId, setActiveCityId] = useState<string | null>(null);
+  const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [showImportExportModal, setShowImportExportModal] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const tripsRef = useRef<TripArchive[]>([]);
+  const activeTripIdRef = useRef<string | null>(null);
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    tripsRef.current = trips;
+  }, [trips]);
+
+  useEffect(() => {
+    activeTripIdRef.current = activeTripId;
+  }, [activeTripId]);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrap() {
       try {
-        const result = await storage.ensureSampleTrip(
-          SAMPLE_ROME_TRIP,
-          createSampleRomeMedia()
-        );
+        await storage.ensureSampleTrip(SAMPLE_ROME_TRIP, createSampleRomeMedia());
+        const loadedTrips = await storage.listTrips();
         if (cancelled) return;
-        setPreviewThemeId(result.trip.meta.themeId);
-        applyTripTheme(result.trip.meta.themeId, result.trip.meta.themeOverride);
-        setState({
-          status: 'ready',
-          activeTrip: result.trip,
-          seededOnBoot: result.seeded,
-          syncProviderLabel: syncAdapter.displayName
-        });
+
+        const savedId = readStoredActiveTripId(activeTripStorageKey);
+        const preferred =
+          (savedId ? loadedTrips.find((t) => t.meta.id === savedId) : undefined) ??
+          loadedTrips[0] ??
+          null;
+
+        tripsRef.current = loadedTrips;
+        activeTripIdRef.current = preferred?.meta.id ?? null;
+        setTrips(loadedTrips);
+        setActiveTripId(preferred?.meta.id ?? null);
+        setSelectedDayNumber(preferred?.guide.days[0]?.dayNumber ?? 1);
+        setStatus('ready');
       } catch (err) {
         if (cancelled) return;
-        setState({
-          status: 'error',
-          activeTrip: null,
-          seededOnBoot: false,
-          syncProviderLabel: syncAdapter.displayName,
-          errorMessage: err instanceof Error ? err.message : String(err)
-        });
+        setErrorMessage(err instanceof Error ? err.message : String(err));
+        setStatus('error');
       }
     }
 
@@ -58,99 +153,489 @@ export function App() {
 
     return () => {
       cancelled = true;
-      storage.close();
+      if (ownsStorage) {
+        storage.close();
+      }
     };
-  }, [storage, syncAdapter]);
+  }, [storage, ownsStorage, activeTripStorageKey]);
 
-  function handleThemePreview(nextTheme: ThemeId) {
-    setPreviewThemeId(nextTheme);
-    applyTripTheme(nextTheme, state.activeTrip?.meta.themeOverride);
+  const activeTrip = useMemo(
+    () => trips.find((t) => t.meta.id === activeTripId) ?? trips[0] ?? null,
+    [trips, activeTripId]
+  );
+
+  const effectiveTheme = useMemo(
+    () => (activeTrip ? resolveEffectiveTheme(activeTrip, activeCityId) : null),
+    [activeTrip, activeCityId]
+  );
+
+  // Sync effective theme (trip theme or city-level override) cleanly onto document root.
+  useEffect(() => {
+    if (!effectiveTheme) return;
+    applyTripTheme(effectiveTheme.themeId, effectiveTheme.themeOverride);
+  }, [effectiveTheme]);
+
+  // Persist last active trip id.
+  useEffect(() => {
+    if (activeTrip) {
+      writeStoredActiveTripId(activeTripStorageKey, activeTrip.meta.id);
+    }
+  }, [activeTrip, activeTripStorageKey]);
+
+  const enqueuePersist = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
+    const task = persistQueueRef.current.then(run, run);
+    persistQueueRef.current = task.then(
+      () => undefined,
+      () => undefined
+    );
+    return task;
+  }, []);
+
+  const persistTripUpdate = useCallback(
+    (updater: (current: TripArchive) => TripArchive): Promise<void> => {
+      return enqueuePersist(async () => {
+        const currentTrips = tripsRef.current;
+        const currentId = activeTripIdRef.current;
+        const currentTrip =
+          currentTrips.find((t) => t.meta.id === currentId) ?? currentTrips[0] ?? null;
+        if (!currentTrip) return;
+
+        const prevMediaIds = collectReferencedMediaIds(currentTrip);
+        const nextRaw = updater(structuredClone(currentTrip));
+        const next: TripArchive = {
+          ...nextRaw,
+          meta: {
+            ...nextRaw.meta,
+            updatedAt: nowIsoString()
+          }
+        };
+        const saved = await storage.saveTrip(next);
+        const updatedList = currentTrips
+          .map((t) => (t.meta.id === saved.meta.id ? saved : t))
+          .sort((a, b) => Date.parse(b.meta.updatedAt) - Date.parse(a.meta.updatedAt));
+        tripsRef.current = updatedList;
+        setTrips(updatedList);
+
+        const nextMediaIds = collectReferencedMediaIds(saved);
+        const removedMediaIds: string[] = [];
+        for (const id of prevMediaIds) {
+          if (!nextMediaIds.has(id)) {
+            removedMediaIds.push(id);
+          }
+        }
+        if (removedMediaIds.length > 0) {
+          await deleteUnreferencedMedia(storage, saved, removedMediaIds);
+        }
+      });
+    },
+    [enqueuePersist, storage]
+  );
+
+  const handleSelectTrip = useCallback((tripId: string) => {
+    const target = tripsRef.current.find((t) => t.meta.id === tripId);
+    activeTripIdRef.current = tripId;
+    setActiveTripId(tripId);
+    setActiveCityId(null);
+    setSelectedPlaceId(null);
+    setSelectedDayNumber(target?.guide.days[0]?.dayNumber ?? 1);
+    setActiveTab('guide');
+    if (target) {
+      showToast(`已切换至「${target.meta.title}」`);
+    }
+  }, [showToast]);
+
+  const handleCreateTrip = useCallback(
+    async (newTrip: TripArchive) => {
+      await enqueuePersist(async () => {
+        const saved = await storage.saveTrip(newTrip);
+        const updatedList = await storage.listTrips();
+        tripsRef.current = updatedList;
+        activeTripIdRef.current = saved.meta.id;
+        setTrips(updatedList);
+        setActiveTripId(saved.meta.id);
+        setActiveCityId(null);
+        setSelectedPlaceId(null);
+        setSelectedDayNumber(saved.guide.days[0]?.dayNumber ?? 1);
+        setActiveTab('guide');
+        showToast(`已创建新行程「${saved.meta.title}」`);
+      });
+    },
+    [enqueuePersist, storage, showToast]
+  );
+
+  const handleDeleteTrip = useCallback(
+    async (tripId: string) => {
+      try {
+        await enqueuePersist(async () => {
+          if (tripsRef.current.length <= 1) {
+            showToast('至少保留一份行程');
+            return;
+          }
+          await storage.deleteTrip(tripId);
+          const remaining = await storage.listTrips();
+          tripsRef.current = remaining;
+          setTrips(remaining);
+          if (activeTripIdRef.current === tripId) {
+            const nextActive = remaining[0] ?? null;
+            activeTripIdRef.current = nextActive?.meta.id ?? null;
+            setActiveTripId(nextActive?.meta.id ?? null);
+            setActiveCityId(null);
+            setSelectedPlaceId(null);
+            setSelectedDayNumber(nextActive?.guide.days[0]?.dayNumber ?? 1);
+          }
+          showToast('已删除行程及关联媒体');
+        });
+      } catch (err) {
+        showToast(`删除行程失败：${err instanceof Error ? err.message : '请稍后重试'}`);
+      }
+    },
+    [enqueuePersist, storage, showToast]
+  );
+
+  const handleChangeTripTheme = useCallback(
+    async (themeId: ThemeId) => {
+      try {
+        await persistTripUpdate((draft) => {
+          draft.meta.themeId = themeId;
+          // Clear trip-level custom color overrides when explicitly switching preset themes
+          // so the newly chosen destination palette renders faithfully.
+          delete draft.meta.themeOverride;
+          return draft;
+        });
+        showToast(`已切换并保存主题：${THEME_PRESETS[themeId].name}`);
+      } catch (err) {
+        showToast(`切换主题失败：${err instanceof Error ? err.message : '请稍后重试'}`);
+      }
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleAddPlaceToDay = useCallback(
+    async (dayNumber: number, place: Place, scheduleItem: DayScheduleItem) => {
+      await persistTripUpdate((draft) => {
+        draft.guide.places.push(place);
+        const day = draft.guide.days.find((d) => d.dayNumber === dayNumber);
+        if (day) {
+          day.items.push(scheduleItem);
+        }
+        return draft;
+      });
+      showToast(`已添加「${place.name}」到第 ${dayNumber} 天`);
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleAddDay = useCallback(async () => {
+    if (!activeTrip) return;
+    try {
+      let createdDayNumber: number | null = null;
+      await persistTripUpdate((draft) => {
+        const maxNum = draft.guide.days.reduce((m, d) => Math.max(m, d.dayNumber), 0);
+        createdDayNumber = maxNum + 1;
+        const lastDate =
+          draft.guide.days.length > 0
+            ? draft.guide.days[draft.guide.days.length - 1].date
+            : draft.meta.startDate;
+        const nextDate = addDaysToDate(lastDate, draft.guide.days.length > 0 ? 1 : 0);
+        draft.guide.days.push({
+          dayNumber: createdDayNumber,
+          date: nextDate,
+          title: `第 ${createdDayNumber} 天自由漫游`,
+          cityId: activeCityId ?? undefined,
+          items: []
+        });
+        if (nextDate > draft.meta.endDate) {
+          draft.meta.endDate = nextDate;
+        }
+        return draft;
+      });
+      if (createdDayNumber !== null) {
+        setSelectedDayNumber(createdDayNumber);
+        showToast(`已新增第 ${createdDayNumber} 天`);
+      }
+    } catch (err) {
+      showToast(`新增日程失败：${err instanceof Error ? err.message : '请稍后重试'}`);
+    }
+  }, [activeTrip, activeCityId, persistTripUpdate, showToast]);
+
+  const handleUpdatePlace = useCallback(
+    async (updatedPlace: Place) => {
+      await persistTripUpdate((draft) => {
+        draft.guide.places = draft.guide.places.map((p) =>
+          p.id === updatedPlace.id ? updatedPlace : p
+        );
+        return draft;
+      });
+    },
+    [persistTripUpdate]
+  );
+
+  const handleMutatePlace = useCallback(
+    async (placeId: string, updater: (place: Place) => Place) => {
+      await persistTripUpdate((draft) => {
+        draft.guide.places = draft.guide.places.map((p) =>
+          p.id === placeId ? updater(p) : p
+        );
+        return draft;
+      });
+    },
+    [persistTripUpdate]
+  );
+
+  const handleDeleteHighlight = useCallback(
+    async (placeId: string, highlightId: string) => {
+      await persistTripUpdate((draft) => {
+        const journalRefs = draft.journal.entries.filter(
+          (entry) =>
+            entry.highlightId === highlightId &&
+            (!entry.placeId || entry.placeId === placeId)
+        );
+        if (journalRefs.length > 0) {
+          throw new Error('该看点已被现场随笔引用，为保护现场记录无法直接删除');
+        }
+        draft.guide.places = draft.guide.places.map((p) => {
+          if (p.id !== placeId) return p;
+          const nextHighlights = (p.highlights ?? []).filter((hl) => hl.id !== highlightId);
+          return {
+            ...p,
+            highlights: nextHighlights.length > 0 ? nextHighlights : undefined
+          };
+        });
+        for (const day of draft.guide.days) {
+          for (const item of day.items) {
+            if (item.highlightIds && (!item.placeId || item.placeId === placeId)) {
+              const nextIds = item.highlightIds.filter((id) => id !== highlightId);
+              if (nextIds.length > 0) {
+                item.highlightIds = nextIds;
+              } else {
+                delete item.highlightIds;
+              }
+            }
+          }
+        }
+        return draft;
+      });
+      showToast('已删除该看点');
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleSaveAccommodation = useCallback(
+    async (item: AccommodationItem) => {
+      await persistTripUpdate((draft) => {
+        const exists = draft.guide.accommodations.some((a) => a.id === item.id);
+        draft.guide.accommodations = exists
+          ? draft.guide.accommodations.map((a) => (a.id === item.id ? item : a))
+          : [...draft.guide.accommodations, item];
+        return draft;
+      });
+    },
+    [persistTripUpdate]
+  );
+
+  const handleDeleteAccommodation = useCallback(
+    async (id: string) => {
+      await persistTripUpdate((draft) => {
+        draft.guide.accommodations = draft.guide.accommodations.filter((a) => a.id !== id);
+        for (const day of draft.guide.days) {
+          for (const item of day.items) {
+            if (item.accommodationId === id) {
+              delete item.accommodationId;
+            }
+          }
+        }
+        return draft;
+      });
+      showToast('已删除住宿条目');
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleSaveTransport = useCallback(
+    async (item: TransportItem) => {
+      await persistTripUpdate((draft) => {
+        const exists = draft.guide.transports.some((t) => t.id === item.id);
+        draft.guide.transports = exists
+          ? draft.guide.transports.map((t) => (t.id === item.id ? item : t))
+          : [...draft.guide.transports, item];
+        return draft;
+      });
+    },
+    [persistTripUpdate]
+  );
+
+  const handleDeleteTransport = useCallback(
+    async (id: string) => {
+      await persistTripUpdate((draft) => {
+        draft.guide.transports = draft.guide.transports.filter((t) => t.id !== id);
+        for (const day of draft.guide.days) {
+          for (const item of day.items) {
+            if (item.transportId === id) {
+              delete item.transportId;
+            }
+          }
+        }
+        return draft;
+      });
+      showToast('已删除交通班次');
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleSelectTab = useCallback((tab: AppTab) => {
+    setActiveTab(tab);
+    if (tab !== 'guide') {
+      setSelectedPlaceId(null);
+    }
+  }, []);
+
+  if (status === 'loading') {
+    return (
+      <main className="tg-state-screen" data-testid="app-loading">
+        <p className="tg-eyebrow">Tour Guide · Offline Archive</p>
+        <h1 className="tg-title">正在打开旅行手账……</h1>
+        <p className="tg-subtitle">首次启动正在准备罗马与梵蒂冈示范行程与离线媒体。</p>
+      </main>
+    );
   }
 
-  const trip = state.activeTrip;
-  const highlightCount =
-    trip?.guide.places.reduce((sum, p) => sum + (p.highlights?.length ?? 0), 0) ?? 0;
+  if (status === 'error' || !activeTrip || !effectiveTheme) {
+    return (
+      <main className="tg-state-screen" data-testid="app-error">
+        <p className="tg-eyebrow">Tour Guide</p>
+        <h1 className="tg-title">本地存储初始化失败</h1>
+        <p className="tg-subtitle">{errorMessage ?? '未找到可用行程档案'}</p>
+      </main>
+    );
+  }
+
+  const selectedPlace =
+    activeTab === 'guide' && selectedPlaceId
+      ? activeTrip.guide.places.find((p) => p.id === selectedPlaceId) ?? null
+      : null;
 
   return (
-    <main className="tg-shell" data-testid="tour-guide-shell">
-      <section className="tg-card">
-        <p className="tg-eyebrow">Tour Guide · PWA Offline Foundation</p>
-        {state.status === 'loading' && (
-          <p className="tg-subtitle">正在初始化本地旅行档案库（IndexedDB）与视觉主题契约……</p>
+    <>
+      <AppShell
+        trip={activeTrip}
+        effectiveThemeId={effectiveTheme.themeId}
+        activeCityLabel={effectiveTheme.cityName}
+        activeTab={activeTab}
+        showBackButton={Boolean(selectedPlace)}
+        onBack={() => setSelectedPlaceId(null)}
+        onSelectTab={handleSelectTab}
+        onOpenThemeSwitcher={() => setShowThemeModal(true)}
+        onOpenImportExportHint={() => setShowImportExportModal(true)}
+      >
+        {activeTab === 'guide' && selectedPlace && (
+          <StopDetailPage
+            tripId={activeTrip.meta.id}
+            place={selectedPlace}
+            storage={storage}
+            onBack={() => setSelectedPlaceId(null)}
+            onUpdatePlace={handleUpdatePlace}
+            onMutatePlace={handleMutatePlace}
+            onDeleteHighlight={handleDeleteHighlight}
+            onToast={showToast}
+          />
         )}
 
-        {state.status === 'error' && (
-          <>
-            <h1 className="tg-title">初始化失败</h1>
-            <p className="tg-subtitle">{state.errorMessage}</p>
-          </>
+        {activeTab === 'guide' && !selectedPlace && (
+          <GuidePage
+            trip={activeTrip}
+            storage={storage}
+            effectiveThemeId={effectiveTheme.themeId}
+            activeCityId={activeCityId}
+            selectedDayNumber={selectedDayNumber}
+            onSelectCity={setActiveCityId}
+            onSelectDay={setSelectedDayNumber}
+            onOpenPlace={(placeId) => {
+              setSelectedPlaceId(placeId);
+              if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }
+            }}
+            onOpenThemeSwitcher={() => setShowThemeModal(true)}
+            onOpenTrips={() => handleSelectTab('trips')}
+            onOpenLogistics={() => handleSelectTab('logistics')}
+            onAddPlaceToDay={handleAddPlaceToDay}
+            onAddDay={handleAddDay}
+          />
         )}
 
-        {state.status === 'ready' && trip && (
-          <>
-            <h1 className="tg-title">{trip.meta.title}</h1>
-            <p className="tg-subtitle">
-              {trip.meta.destination} · {trip.meta.startDate} 至 {trip.meta.endDate}
-            </p>
-
-            {trip.meta.coverImage && (
-              <div className="tg-cover-frame">
-                <img
-                  src={trip.meta.coverImage.src}
-                  alt={trip.meta.coverImage.alt}
-                  loading="eager"
-                />
-              </div>
-            )}
-
-            <div className="tg-stats-grid" aria-label="三层旅行档案挂载概览">
-              <div className="tg-stat-box">
-                <span className="tg-stat-value">{trip.guide.days.length} 天</span>
-                <span className="tg-stat-label">导览层 · 日程</span>
-              </div>
-              <div className="tg-stat-box">
-                <span className="tg-stat-value">
-                  {trip.guide.places.length} / {highlightCount}
-                </span>
-                <span className="tg-stat-label">地点 / 细粒度看点</span>
-              </div>
-              <div className="tg-stat-box">
-                <span className="tg-stat-value">{trip.journal.entries.length}</span>
-                <span className="tg-stat-label">现场记录层 · 随笔</span>
-              </div>
-              <div className="tg-stat-box">
-                <span className="tg-stat-value">{trip.memory?.sections.length ?? 0}</span>
-                <span className="tg-stat-label">回忆层 · 章节</span>
-              </div>
-            </div>
-
-            <p className="tg-meta-note">
-              存储状态：已挂载 IndexedDB（{state.seededOnBoot ? '首次冷启动已写入罗马示范行程' : '已读取本地既有档案'}） · 同步模式：{state.syncProviderLabel} · Schema v{trip.schemaVersion}
-            </p>
-          </>
+        {activeTab === 'logistics' && (
+          <LogisticsPage
+            trip={activeTrip}
+            activeCityId={activeCityId}
+            onSelectCity={setActiveCityId}
+            onSaveAccommodation={handleSaveAccommodation}
+            onDeleteAccommodation={handleDeleteAccommodation}
+            onSaveTransport={handleSaveTransport}
+            onDeleteTransport={handleDeleteTransport}
+            onToast={showToast}
+          />
         )}
-      </section>
 
-      <section className="tg-card" aria-label="目的地主题变量契约预览">
-        <p className="tg-eyebrow">Destination Theme Contract</p>
-        <p className="tg-subtitle">
-          当前已挂载主题：<strong>{previewThemeId}</strong>（色彩、字体气质与地图色调全部通过语义化 CSS 变量驱动）
-        </p>
-        <div className="tg-theme-row" role="group" aria-label="切换主题契约">
-          {THEME_LIST.map((preset) => (
+        {activeTab === 'trips' && (
+          <TripListPage
+            trips={trips}
+            activeTrip={activeTrip}
+            storage={storage}
+            activeCityName={effectiveTheme.cityName}
+            onSelectTrip={handleSelectTrip}
+            onCreateTrip={handleCreateTrip}
+            onDeleteTrip={handleDeleteTrip}
+            onChangeTripTheme={handleChangeTripTheme}
+            onOpenImportExportHint={() => setShowImportExportModal(true)}
+          />
+        )}
+
+        {(activeTab === 'map' || activeTab === 'journal' || activeTab === 'memory') && (
+          <ReservedSlotPage
+            kind={activeTab}
+            trip={activeTrip}
+            onReturnToGuide={() => handleSelectTab('guide')}
+          />
+        )}
+      </AppShell>
+
+      {showThemeModal && (
+        <ThemeSwitcherModal
+          currentThemeId={activeTrip.meta.themeId}
+          activeCityName={effectiveTheme.cityName}
+          onSelectTheme={(themeId) => {
+            void handleChangeTripTheme(themeId);
+          }}
+          onClose={() => setShowThemeModal(false)}
+        />
+      )}
+
+      {showImportExportModal && (
+        <Modal
+          title="导览包导入与导出（预留入口）"
+          onClose={() => setShowImportExportModal(false)}
+          testId="import-export-modal"
+        >
+          <p className="tg-subtitle" style={{ marginBottom: 'var(--tg-space-3)' }}>
+            ZIP 打包导入行前导览包（guide-package）、导出完整旅途包（trip-export）及非破坏性导回回忆包（memory-import）将在后续独立节点接入。
+          </p>
+          <p className="tg-meta-note" style={{ marginBottom: 'var(--tg-space-4)' }}>
+            当前同步模式：{syncAdapter.displayName} · 开放规范版本：Schema v{activeTrip.schemaVersion}（详见 docs/package-spec.md）
+          </p>
+          <div className="tg-form-actions">
             <button
-              key={preset.id}
               type="button"
-              className="tg-theme-chip"
-              aria-pressed={previewThemeId === preset.id}
-              onClick={() => handleThemePreview(preset.id)}
+              className="tg-btn tg-btn-primary"
+              onClick={() => setShowImportExportModal(false)}
             >
-              {preset.name}
+              知道了
             </button>
-          ))}
-        </div>
-      </section>
-    </main>
+          </div>
+        </Modal>
+      )}
+
+      <Toast message={toastMessage} />
+    </>
   );
 }
 

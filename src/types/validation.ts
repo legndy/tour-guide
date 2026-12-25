@@ -164,6 +164,92 @@ function validateImageRefArray(
   });
 }
 
+function validateThemeOverride(
+  value: unknown,
+  path: string,
+  issues: ValidationIssue[]
+): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    issues.push({ path, message: 'themeOverride 必须是对象' });
+    return;
+  }
+  for (const [key, val] of Object.entries(value)) {
+    if (!VALID_THEME_OVERRIDE_KEYS.has(key)) {
+      issues.push({
+        path: `${path}.${key}`,
+        message: `未知的 themeOverride 语义键 "${key}"`
+      });
+    } else if (val !== undefined && !isNonEmptyString(val)) {
+      issues.push({
+        path: `${path}.${key}`,
+        message: 'themeOverride 色值必须为非空字符串'
+      });
+    }
+  }
+}
+
+function validateHandDrawnMap(
+  value: unknown,
+  mapPath: string,
+  issues: ValidationIssue[]
+): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    issues.push({ path: mapPath, message: 'handDrawnMap 必须是对象' });
+    return;
+  }
+  if (!isNonEmptyString(value.imageSrc)) {
+    issues.push({ path: `${mapPath}.imageSrc`, message: 'handDrawnMap.imageSrc 必须为非空字符串' });
+  }
+  if (!isRecord(value.bounds)) {
+    issues.push({ path: `${mapPath}.bounds`, message: 'handDrawnMap.bounds 必须是包含 north/south/east/west 的对象' });
+  } else {
+    const { north, south, east, west } = value.bounds;
+    const numsValid =
+      typeof north === 'number' &&
+      typeof south === 'number' &&
+      typeof east === 'number' &&
+      typeof west === 'number' &&
+      Number.isFinite(north) &&
+      Number.isFinite(south) &&
+      Number.isFinite(east) &&
+      Number.isFinite(west);
+    if (!numsValid) {
+      issues.push({ path: `${mapPath}.bounds`, message: 'handDrawnMap.bounds 四个边界值必须为有限数值' });
+    } else {
+      if (north <= south || north > 90 || south < -90) {
+        issues.push({ path: `${mapPath}.bounds`, message: '纬度边界必须满足 -90 <= south < north <= 90' });
+      }
+      if (east <= west || east > 180 || west < -180) {
+        issues.push({ path: `${mapPath}.bounds`, message: '经度边界必须满足 -180 <= west < east <= 180' });
+      }
+    }
+  }
+  if (
+    value.opacity !== undefined &&
+    (typeof value.opacity !== 'number' || value.opacity < 0 || value.opacity > 1)
+  ) {
+    issues.push({ path: `${mapPath}.opacity`, message: 'handDrawnMap.opacity 必须在 [0, 1] 范围内' });
+  }
+}
+
+function validateCityIdRef(
+  cityId: unknown,
+  path: string,
+  cityIds: Set<string>,
+  issues: ValidationIssue[],
+  label: string
+): void {
+  if (cityId === undefined) return;
+  if (!isNonEmptyString(cityId) || !cityIds.has(cityId)) {
+    issues.push({
+      path,
+      message: `${label}引用的 cityId "${String(cityId)}" 在 guide.cities 中不存在`
+    });
+  }
+}
+
 function validateTripMeta(
   value: unknown,
   path: string,
@@ -203,72 +289,13 @@ function validateTripMeta(
     });
   }
 
-  if (value.themeOverride !== undefined) {
-    if (!isRecord(value.themeOverride)) {
-      issues.push({ path: `${path}.themeOverride`, message: 'themeOverride 必须是对象' });
-    } else {
-      for (const [key, val] of Object.entries(value.themeOverride)) {
-        if (!VALID_THEME_OVERRIDE_KEYS.has(key)) {
-          issues.push({
-            path: `${path}.themeOverride.${key}`,
-            message: `未知的 themeOverride 语义键 "${key}"`
-          });
-        } else if (val !== undefined && !isNonEmptyString(val)) {
-          issues.push({
-            path: `${path}.themeOverride.${key}`,
-            message: 'themeOverride 色值必须为非空字符串'
-          });
-        }
-      }
-    }
-  }
+  validateThemeOverride(value.themeOverride, `${path}.themeOverride`, issues);
 
   if (value.coverImage !== undefined) {
     validateImageRef(value.coverImage, `${path}.coverImage`, issues);
   }
 
-  if (value.handDrawnMap !== undefined) {
-    const mapPath = `${path}.handDrawnMap`;
-    if (!isRecord(value.handDrawnMap)) {
-      issues.push({ path: mapPath, message: 'handDrawnMap 必须是对象' });
-    } else {
-      if (!isNonEmptyString(value.handDrawnMap.imageSrc)) {
-        issues.push({ path: `${mapPath}.imageSrc`, message: 'handDrawnMap.imageSrc 必须为非空字符串' });
-      }
-      if (!isRecord(value.handDrawnMap.bounds)) {
-        issues.push({ path: `${mapPath}.bounds`, message: 'handDrawnMap.bounds 必须是包含 north/south/east/west 的对象' });
-      } else {
-        const { north, south, east, west } = value.handDrawnMap.bounds;
-        const numsValid =
-          typeof north === 'number' &&
-          typeof south === 'number' &&
-          typeof east === 'number' &&
-          typeof west === 'number' &&
-          Number.isFinite(north) &&
-          Number.isFinite(south) &&
-          Number.isFinite(east) &&
-          Number.isFinite(west);
-        if (!numsValid) {
-          issues.push({ path: `${mapPath}.bounds`, message: 'handDrawnMap.bounds 四个边界值必须为有限数值' });
-        } else {
-          if (north <= south || north > 90 || south < -90) {
-            issues.push({ path: `${mapPath}.bounds`, message: '纬度边界必须满足 -90 <= south < north <= 90' });
-          }
-          if (east <= west || east > 180 || west < -180) {
-            issues.push({ path: `${mapPath}.bounds`, message: '经度边界必须满足 -180 <= west < east <= 180' });
-          }
-        }
-      }
-      if (
-        value.handDrawnMap.opacity !== undefined &&
-        (typeof value.handDrawnMap.opacity !== 'number' ||
-          value.handDrawnMap.opacity < 0 ||
-          value.handDrawnMap.opacity > 1)
-      ) {
-        issues.push({ path: `${mapPath}.opacity`, message: 'handDrawnMap.opacity 必须在 [0, 1] 范围内' });
-      }
-    }
-  }
+  validateHandDrawnMap(value.handDrawnMap, `${path}.handDrawnMap`, issues);
 
   if (!isValidIsoDateTime(value.createdAt)) {
     issues.push({ path: `${path}.createdAt`, message: 'createdAt 必须是有效的 ISO 8601 时间戳' });
@@ -291,6 +318,7 @@ function validateGuideLayer(
   highlightIdsByPlace: Map<string, Set<string>>;
   allHighlightIds: Set<string>;
 } {
+  const cityIds = new Set<string>();
   const placeIds = new Set<string>();
   const transportIds = new Set<string>();
   const accommodationIds = new Set<string>();
@@ -300,6 +328,51 @@ function validateGuideLayer(
   if (!isRecord(value)) {
     issues.push({ path, message: 'guide 必须是对象' });
     return { placeIds, transportIds, accommodationIds, highlightIdsByPlace, allHighlightIds };
+  }
+
+  // Optional Cities (multi-city hierarchy)
+  if (value.cities !== undefined) {
+    if (!Array.isArray(value.cities)) {
+      issues.push({ path: `${path}.cities`, message: 'guide.cities 必须是数组' });
+    } else {
+      value.cities.forEach((city, index) => {
+        const cPath = `${path}.cities[${index}]`;
+        if (!isRecord(city)) {
+          issues.push({ path: cPath, message: '城市条目必须是对象' });
+          return;
+        }
+        if (!isNonEmptyString(city.id)) {
+          issues.push({ path: `${cPath}.id`, message: '城市 id 必须为非空字符串' });
+        } else if (cityIds.has(city.id)) {
+          issues.push({ path: `${cPath}.id`, message: `重复的城市 id "${city.id}"` });
+        } else {
+          cityIds.add(city.id);
+        }
+        if (!isNonEmptyString(city.name)) {
+          issues.push({ path: `${cPath}.name`, message: '城市名称 name 必须为非空字符串' });
+        }
+        if (city.localName !== undefined && typeof city.localName !== 'string') {
+          issues.push({ path: `${cPath}.localName`, message: '城市 localName 必须为字符串' });
+        }
+        if (city.summary !== undefined && typeof city.summary !== 'string') {
+          issues.push({ path: `${cPath}.summary`, message: '城市 summary 必须为字符串' });
+        }
+        if (
+          city.themeId !== undefined &&
+          (typeof city.themeId !== 'string' || !(THEME_IDS as readonly string[]).includes(city.themeId))
+        ) {
+          issues.push({
+            path: `${cPath}.themeId`,
+            message: `城市 themeId 必须是内置主题之一: ${THEME_IDS.join(', ')}`
+          });
+        }
+        validateThemeOverride(city.themeOverride, `${cPath}.themeOverride`, issues);
+        validateHandDrawnMap(city.handDrawnMap, `${cPath}.handDrawnMap`, issues);
+        if (city.coverImage !== undefined) {
+          validateImageRef(city.coverImage, `${cPath}.coverImage`, issues);
+        }
+      });
+    }
   }
 
   // Places
@@ -334,6 +407,7 @@ function validateGuideLayer(
       if (!isNonEmptyString(place.summary)) {
         issues.push({ path: `${pPath}.summary`, message: '地点简介 summary 必须为非空字符串' });
       }
+      validateCityIdRef(place.cityId, `${pPath}.cityId`, cityIds, issues, '地点');
       validateGeoPoint(place.coordinates, `${pPath}.coordinates`, issues);
       validateImageRefArray(place.images, `${pPath}.images`, issues);
 
@@ -422,6 +496,7 @@ function validateGuideLayer(
       if (acc.coordinates !== undefined) {
         validateGeoPoint(acc.coordinates, `${aPath}.coordinates`, issues);
       }
+      validateCityIdRef(acc.cityId, `${aPath}.cityId`, cityIds, issues, '住宿');
       if (
         acc.placeId !== undefined &&
         (!isNonEmptyString(acc.placeId) || !placeIds.has(acc.placeId))
@@ -525,6 +600,7 @@ function validateGuideLayer(
       if (!isNonEmptyString(day.title)) {
         issues.push({ path: `${dPath}.title`, message: '日程标题 title 必须为非空字符串' });
       }
+      validateCityIdRef(day.cityId, `${dPath}.cityId`, cityIds, issues, '日程');
       if (!Array.isArray(day.items)) {
         issues.push({ path: `${dPath}.items`, message: '日程 items 必须是数组' });
       } else {

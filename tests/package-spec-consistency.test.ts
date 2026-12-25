@@ -60,6 +60,8 @@ describe('Open Package Specification Consistency (docs/package-spec.md vs src/ty
       // GuideLayer
       'overview',
       'practicalTips',
+      'cities',
+      'cityId',
       'accommodations',
       'transports',
       'places',

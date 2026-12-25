@@ -1,4 +1,5 @@
 import type { DateString, GeoPoint, ImageRef, IsoDateTimeString } from './common.ts';
+import type { HandDrawnMapConfig, ThemeColorOverrides, ThemeId } from './theme.ts';
 
 export const PLACE_CATEGORIES = [
   'attraction',
@@ -48,12 +49,25 @@ export interface RecommendedDish {
   priceHint?: string;
 }
 
+/** Optional city section inside a multi-city trip with optional theme and map overrides. */
+export interface TripCity {
+  id: string;
+  name: string;
+  localName?: string;
+  summary?: string;
+  themeId?: ThemeId;
+  themeOverride?: ThemeColorOverrides;
+  handDrawnMap?: HandDrawnMapConfig;
+  coverImage?: ImageRef;
+}
+
 /** Place record in the pre-trip Guide Layer. */
 export interface Place {
   id: string;
   name: string;
   localName?: string;
   category: PlaceCategory;
+  cityId?: string;
   summary: string;
   description?: string;
   coordinates: GeoPoint;
@@ -95,6 +109,7 @@ export interface AccommodationItem {
   id: string;
   name: string;
   localName?: string;
+  cityId?: string;
   placeId?: string;
   address: string;
   coordinates?: GeoPoint;
@@ -124,6 +139,7 @@ export interface GuideDay {
   dayNumber: number;
   date: DateString;
   title: string;
+  cityId?: string;
   summary?: string;
   items: DayScheduleItem[];
 }
@@ -132,6 +148,7 @@ export interface GuideDay {
 export interface GuideLayer {
   overview?: string;
   practicalTips?: string[];
+  cities?: TripCity[];
   accommodations: AccommodationItem[];
   transports: TransportItem[];
   places: Place[];

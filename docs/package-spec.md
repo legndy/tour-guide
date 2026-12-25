@@ -24,7 +24,7 @@
 | 日期（`DateString`） | 严格 `YYYY-MM-DD` 格式，例如 `"2026-05-12"`。 |
 | 时间戳（`IsoDateTimeString`） | 严格带时区偏移或 `Z` 的 ISO 8601 格式，例如 `"2026-05-12T08:42:15+02:00"`。 |
 | 坐标（`GeoPoint`） | WGS-84 经纬度对象：`{ "lat": 41.9022, "lng": 12.4539 }`，`lat ∈ [-90, 90]`，`lng ∈ [-180, 180]`。 |
-| 图片引用（`ImageRef`） | `{ "src": "assets/baldacchino.svg", "alt": "无障碍描述", "caption": "可选图注", "credit": "可选来源", "mediaId": "可选本地媒体ID" }`。 |
+| 图片引用（`ImageRef`） | `{ "src": "assets/baldacchino.svg", "alt": "无障碍描述", "caption": "可选图注", "credit": "可选来源", "mediaId": "可选本地媒体ID" }`（本地上传图片亦可使用 `"media:<mediaId>"` 作为 `src`）。 |
 | 视觉主题（`themeId`） | 必须为内置主题之一：`"italy-terracotta"`（意式陶土暖纸）、`"japan-washi"`（日本和纸靛蓝）、`"egypt-lapis"`（埃及沙金青金石）、`"modern-editorial"`（极简现代画册）。 |
 | 主题配色覆写（`themeOverride`） | 可选对象，按需覆写语义配色键：`bgCanvas`、`bgSurface`、`bgElevated`、`bgSubtle`、`textPrimary`、`textSecondary`、`textMuted`、`textOnAccent`、`accentPrimary`、`accentSecondary`、`accentSoft`、`borderSubtle`、`borderStrong`、`mapWater`、`mapLand`、`mapRoad`、`mapRoute`、`mapPin`、`mapPinActive`。 |
 | 手绘底图（`handDrawnMap`） | 可选对象：`{ "imageSrc": "assets/city-map.svg", "title": "手绘地图标题", "bounds": { "north": 41.912, "south": 41.882, "east": 12.508, "west": 12.445 }, "opacity": 0.88, "attribution": "可选署名" }`。 |
@@ -58,20 +58,24 @@ my-trip-guide.zip
   - 可选：`subtitle`、`country`、`timezone`、`currency`、`language`、`coverImage`、`themeOverride`、`handDrawnMap`、`tags`
 - `guide`: `GuideLayer` 对象（必填）
   - 可选：`overview`（整体行程导语）、`practicalTips`（实用贴士字符串数组）
+  - 可选：`cities`: `TripCity[]`（向后兼容的多城市层级配置；单城市或未拆分城市时可省略）
+    - 必填：`id`（须在 `guide.cities` 内唯一）、`name`
+    - 可选：`localName`、`summary`、`themeId`（城市级视觉主题覆写，须为内置主题之一）、`themeOverride`（城市级配色覆写，键集同 `meta.themeOverride` 且值为非空字符串）、`handDrawnMap`（城市级手绘小地图配置，结构与边界约束同 `meta.handDrawnMap`）、`coverImage`（`ImageRef`）
+    - 主题继承规则：未配置 `themeId` 与非空 `themeOverride` 时沿用行程主题；若配置了与 `meta.themeId` 不同的 `themeId`，切换底色且不继承 `meta.themeOverride`；否则将 `city.themeOverride` 叠加在 `meta.themeOverride` 之上。
   - `accommodations`: `AccommodationItem[]`（必填数组，可为空）
     - 必填：`id`、`name`、`address`、`checkInDate`、`checkOutDate`
-    - 可选：`localName`、`placeId`（若填写须存在于 `guide.places`）、`coordinates`、`checkInTime`、`checkOutTime`、`bookingReference`、`contactPhone`、`notes`
+    - 可选：`localName`、`cityId`（若填写须存在于 `guide.cities`）、`placeId`（若填写须存在于 `guide.places`）、`coordinates`、`checkInTime`、`checkOutTime`、`bookingReference`、`contactPhone`、`notes`
   - `transports`: `TransportItem[]`（必填数组，可为空）
     - 必填：`id`、`mode`（`train | flight | metro | bus | ferry | taxi | walk | car | other`）、`title`、`departurePlace`、`arrivalPlace`、`departureTime`、`arrivalTime`
     - 可选：`carrier`、`serviceNumber`、`departurePlaceId`、`arrivalPlaceId`（若填写均须存在于 `guide.places`）、`bookingReference`、`seatInfo`、`terminalOrPlatform`、`notes`
   - `places`: `Place[]`（必填数组）
     - 必填：`id`、`name`、`category`（`attraction | restaurant | hotel | transit | cafe | museum | neighborhood | shop | other`）、`summary`、`coordinates`
-    - 可选：`localName`、`description`、`address`、`neighborhood`、`navigationNote`、`openingHours`、`bookingInfo`、`estimatedDurationMin`、`priceRange`、`tips`、`images`、`highlights`、`recommendedDishes`、`tags`
+    - 可选：`localName`、`cityId`（若填写须存在于 `guide.cities`）、`description`、`address`、`neighborhood`、`navigationNote`、`openingHours`、`bookingInfo`、`estimatedDurationMin`、`priceRange`、`tips`、`images`、`highlights`、`recommendedDishes`、`tags`
     - `highlights`（景点内部细粒度看点 `PlaceHighlight[]`）：必填 `id`、`title`、`summary`；可选 `localName`、`locationHint`、`story`、`viewingTips`、`images`
     - `recommendedDishes`（餐厅/咖啡馆必点菜 `RecommendedDish[]`）：必填 `name`；可选 `localName`、`description`、`priceHint`
   - `days`: `GuideDay[]`（必填数组）
     - 必填：`dayNumber`（从 1 开始的整数）、`date`、`title`、`items`
-    - 可选：`summary`
+    - 可选：`cityId`（若填写须存在于 `guide.cities`）、`summary`
     - `items`（`DayScheduleItem[]`）：必填 `id`、`title`；可选 `timeSlot`、`placeId`、`transportId`、`accommodationId`、`highlightIds`、`note`（引用的 `placeId` / `transportId` / `accommodationId` 须分别存在于 `guide.places` / `guide.transports` / `guide.accommodations`；若同时提供 `placeId` 与 `highlightIds`，后者须隶属于该地点的 `highlights`，否则须存在于 `guide.places[].highlights`）
 
 **最小合法 `guide.json` 示例**：
@@ -232,7 +236,7 @@ rome-vatican-2026-memory.zip
 请严格遵守以下字段规范（不要自创或改写字段名）：
 1. 顶层必须包含：schemaVersion ("1.0.0")、packageKind ("guide-package")、exportedAt (ISO 8601)、meta、guide。
 2. meta 必须包含：id、title、destination、startDate、endDate、themeId（从 "italy-terracotta" | "japan-washi" | "egypt-lapis" | "modern-editorial" 中选择最契合目的地气质的一个，可按需附带 themeOverride）、createdAt、updatedAt。
-3. guide 必须包含 accommodations、transports、places、days 四个数组，以及 overview 与 practicalTips。
+3. guide 必须包含 accommodations、transports、places、days 四个数组，以及 overview 与 practicalTips；若行程横跨多城市，可附带可选的 cities 数组（每项含 id、name，及可选 themeId / themeOverride / handDrawnMap / coverImage），并在地点、日程、住宿上通过 cityId 引用。
 4. places 中每个地点必须有 id、name、localName、category (attraction|restaurant|hotel|transit|cafe|museum|neighborhood|shop|other)、summary、精确的 WGS-84 coordinates ({ lat, lng })。
    - 重要大型景点请补充细粒度 highlights（每项含 id、title、locationHint、summary、story、viewingTips，可附带 assets/ 相对路径的 images）。
    - 餐厅与咖啡馆请补充 recommendedDishes（每项含 name、localName、description、priceHint）和排队/点单 tips。

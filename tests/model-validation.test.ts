@@ -249,4 +249,52 @@ describe('Three-Layer TripArchive Data Model & Validation', () => {
     expect(paths).toContain('memory.sections[0].featuredMediaIds[0]');
     expect(paths).toContain('memory.sections[0].featuredImages[0].mediaId');
   });
+
+  it('supports backward-compatible multi-city hierarchy with city-level theme overrides and validates cityId refs', () => {
+    // Existing sample trip without cities remains valid
+    expect(SAMPLE_ROME_TRIP.guide.cities).toBeUndefined();
+    expect(validateTripArchive(SAMPLE_ROME_TRIP).ok).toBe(true);
+
+    // Valid multi-city trip with per-city themeId, themeOverride, and handDrawnMap
+    const multiCity: TripArchive = structuredClone(SAMPLE_ROME_TRIP);
+    multiCity.guide.cities = [
+      {
+        id: 'city-rome',
+        name: '罗马',
+        localName: 'Roma',
+        summary: '古城遗迹与梵蒂冈'
+      },
+      {
+        id: 'city-kyoto-style',
+        name: '佛罗伦萨',
+        localName: 'Firenze',
+        themeId: 'japan-washi',
+        themeOverride: { accentPrimary: '#2C4A6E' }
+      }
+    ];
+    multiCity.guide.days[0].cityId = 'city-rome';
+    multiCity.guide.places[0].cityId = 'city-rome';
+    multiCity.guide.accommodations[0].cityId = 'city-rome';
+    expect(validateTripArchive(multiCity).ok).toBe(true);
+
+    // Broken city references, invalid themeId, and duplicate city IDs must fail
+    const brokenCity = structuredClone(multiCity);
+    brokenCity.guide.cities!.push({
+      id: 'city-rome',
+      name: '重复城市',
+      themeId: 'unknown-theme' as TripArchive['meta']['themeId']
+    });
+    brokenCity.guide.places[1].cityId = 'city-missing';
+    brokenCity.guide.days[1].cityId = 'city-missing';
+    brokenCity.guide.accommodations[0].cityId = 'city-missing';
+
+    const result = validateTripArchive(brokenCity);
+    expect(result.ok).toBe(false);
+    const paths = result.issues.map((i) => i.path);
+    expect(paths).toContain('guide.cities[2].id');
+    expect(paths).toContain('guide.cities[2].themeId');
+    expect(paths).toContain('guide.places[1].cityId');
+    expect(paths).toContain('guide.days[1].cityId');
+    expect(paths).toContain('guide.accommodations[0].cityId');
+  });
 });
