@@ -3,11 +3,13 @@ import { Modal } from './components/common/Modal.tsx';
 import { Toast } from './components/common/Toast.tsx';
 import { AppShell } from './components/layout/AppShell.tsx';
 import type { AppTab } from './components/layout/types.ts';
+import { JournalEntryEditor } from './components/notes/JournalEntryEditor.tsx';
 import { ThemeSwitcherModal } from './components/trips/ThemeSwitcherModal.tsx';
 import { SAMPLE_ROME_TRIP, createSampleRomeMedia } from './data/index.ts';
 import { GuidePage } from './pages/GuidePage.tsx';
 import { LogisticsPage } from './pages/LogisticsPage.tsx';
 import { MapPage } from './pages/MapPage.tsx';
+import { NotesPage } from './pages/NotesPage.tsx';
 import { ReservedSlotPage } from './pages/ReservedSlotPage.tsx';
 import { StopDetailPage } from './pages/StopDetailPage.tsx';
 import { TripListPage } from './pages/TripListPage.tsx';
@@ -18,6 +20,8 @@ import type {
   AccommodationItem,
   DayScheduleItem,
   HandDrawnMapConfig,
+  JournalEntry,
+  MediaAttachment,
   Place,
   ThemeId,
   TransportItem,
@@ -28,6 +32,7 @@ import {
   createEntityId,
   deleteUnreferencedMedia,
   nowIsoString,
+  pruneUnreferencedJournalMedia,
   resolveEffectiveTheme
 } from './utils/index.ts';
 
@@ -90,6 +95,8 @@ export function App({
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [mapFocusPlaceId, setMapFocusPlaceId] = useState<string | null>(null);
+  const [focusNoteEntryId, setFocusNoteEntryId] = useState<string | null>(null);
+  const [showQuickNoteModal, setShowQuickNoteModal] = useState(false);
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [showImportExportModal, setShowImportExportModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -590,12 +597,74 @@ export function App({
     }
   }, []);
 
+  const handleSaveJournalEntry = useCallback(
+    async (entry: JournalEntry, mediaAttachments: MediaAttachment[]) => {
+      await persistTripUpdate((draft) => {
+        const mediaById = new Map(draft.journal.media.map((m) => [m.id, m]));
+        for (const item of mediaAttachments) {
+          mediaById.set(item.id, item);
+        }
+        draft.journal.media = Array.from(mediaById.values());
+
+        const existingIdx = draft.journal.entries.findIndex((e) => e.id === entry.id);
+        if (existingIdx >= 0) {
+          draft.journal.entries[existingIdx] = entry;
+        } else {
+          draft.journal.entries.push(entry);
+        }
+        return pruneUnreferencedJournalMedia(draft);
+      });
+      showToast('已离线保存随手记');
+    },
+    [persistTripUpdate, showToast]
+  );
+
+  const handleDeleteJournalEntry = useCallback(
+    async (entryId: string) => {
+      try {
+        await persistTripUpdate((draft) => {
+          const referencedByMemory = (draft.memory?.sections ?? []).some((section) =>
+            (section.journalEntryIds ?? []).includes(entryId)
+          );
+          if (referencedByMemory) {
+            throw new Error('该随手记已被精编回忆章节引用，为保护回忆完整性无法直接删除');
+          }
+          draft.journal.entries = draft.journal.entries.filter((e) => e.id !== entryId);
+          return pruneUnreferencedJournalMedia(draft);
+        });
+        showToast('已删除随手记并清理无引用媒体');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '删除随手记失败，请稍后重试');
+      }
+    },
+    [persistTripUpdate, showToast]
+  );
+
   const handleOpenPlaceFromMap = useCallback((placeId: string) => {
     setActiveTab('guide');
     setSelectedPlaceId(placeId);
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
+  }, []);
+
+  const handleOpenPlaceJournalFromMap = useCallback((placeId: string) => {
+    setActiveTab('guide');
+    setSelectedPlaceId(placeId);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        const el = document.getElementById('place-journal-section');
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 80);
+    }
+  }, []);
+
+  const handleOpenNoteFromMap = useCallback((entryId: string) => {
+    setSelectedPlaceId(null);
+    setFocusNoteEntryId(entryId);
+    setActiveTab('journal');
   }, []);
 
   const handleSelectTab = useCallback((tab: AppTab) => {
@@ -642,17 +711,25 @@ export function App({
         onSelectTab={handleSelectTab}
         onOpenThemeSwitcher={() => setShowThemeModal(true)}
         onOpenImportExportHint={() => setShowImportExportModal(true)}
+        onOpenQuickNote={() => setShowQuickNoteModal(true)}
       >
         {activeTab === 'guide' && selectedPlace && (
           <StopDetailPage
             tripId={activeTrip.meta.id}
             place={selectedPlace}
+            places={activeTrip.guide.places}
+            days={activeTrip.guide.days}
+            journalEntries={activeTrip.journal.entries}
+            journalMedia={activeTrip.journal.media}
             storage={storage}
             onBack={() => setSelectedPlaceId(null)}
             onLocateOnMap={() => handleLocatePlaceOnMap(selectedPlace.id)}
+            onOpenNotesPage={() => handleSelectTab('journal')}
             onUpdatePlace={handleUpdatePlace}
             onMutatePlace={handleMutatePlace}
             onDeleteHighlight={handleDeleteHighlight}
+            onSaveJournalEntry={handleSaveJournalEntry}
+            onDeleteJournalEntry={handleDeleteJournalEntry}
             onToast={showToast}
           />
         )}
@@ -718,6 +795,8 @@ export function App({
             onClearFocusPlace={() => setMapFocusPlaceId(null)}
             onSelectCity={setActiveCityId}
             onOpenPlaceDetail={handleOpenPlaceFromMap}
+            onOpenPlaceJournal={handleOpenPlaceJournalFromMap}
+            onOpenNoteEntry={handleOpenNoteFromMap}
             onAddPlace={handleAddMapPlace}
             onImportKmlPlaces={handleImportKmlPlaces}
             onSaveHandDrawnMap={handleSaveHandDrawnMap}
@@ -725,14 +804,53 @@ export function App({
           />
         )}
 
-        {(activeTab === 'journal' || activeTab === 'memory') && (
+        {activeTab === 'journal' && (
+          <NotesPage
+            trip={activeTrip}
+            storage={storage}
+            focusEntryId={focusNoteEntryId}
+            onClearFocusEntry={() => setFocusNoteEntryId(null)}
+            onSaveEntry={handleSaveJournalEntry}
+            onDeleteEntry={handleDeleteJournalEntry}
+            onOpenPlaceDetail={handleOpenPlaceFromMap}
+            onToast={showToast}
+          />
+        )}
+
+        {activeTab === 'memory' && (
           <ReservedSlotPage
-            kind={activeTab}
+            kind="memory"
             trip={activeTrip}
             onReturnToGuide={() => handleSelectTab('guide')}
           />
         )}
       </AppShell>
+
+      {showQuickNoteModal && (
+        <Modal
+          title={selectedPlace ? `随手记 · ${selectedPlace.name}` : '快速随手记'}
+          onClose={() => setShowQuickNoteModal(false)}
+          testId="quick-note-modal"
+        >
+          <JournalEntryEditor
+            tripId={activeTrip.meta.id}
+            storage={storage}
+            places={activeTrip.guide.places}
+            days={activeTrip.guide.days}
+            defaultPlaceId={selectedPlace?.id}
+            defaultDayNumber={selectedDayNumber}
+            autoFocusText
+            submitLabel="保存随手记"
+            onSave={async (entry, media) => {
+              await handleSaveJournalEntry(entry, media);
+              setShowQuickNoteModal(false);
+            }}
+            onCancel={() => setShowQuickNoteModal(false)}
+            onToast={showToast}
+            testId="quick-note-editor"
+          />
+        </Modal>
+      )}
 
       {showThemeModal && (
         <ThemeSwitcherModal

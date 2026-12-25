@@ -1,9 +1,9 @@
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
-import type { GeoPoint, Place, ThemeColorOverrides, ThemeId } from '../../types/index.ts';
+import type { GeoPoint, JournalEntry, Place, ThemeColorOverrides, ThemeId } from '../../types/index.ts';
 import type { DayRoute } from '../../utils/index.ts';
-import { spreadOverlappingPoints } from '../../utils/index.ts';
-import { buildLeafletPinHtml } from './MapPinMarker.tsx';
+import { separateSecondaryPoints, spreadOverlappingPoints } from '../../utils/index.ts';
+import { buildLeafletNotePinHtml, buildLeafletPinHtml } from './MapPinMarker.tsx';
 
 export type TileFallbackReason = 'offline' | 'tile-error';
 
@@ -11,7 +11,10 @@ export interface LeafletMapProps {
   places: readonly Place[];
   routes: readonly DayRoute[];
   orderByPlaceId: ReadonlyMap<string, number>;
+  noteCountByPlaceId?: ReadonlyMap<string, number>;
+  freeformNoteEntries?: readonly JournalEntry[];
   selectedPlaceId: string | null;
+  selectedNoteEntryId?: string | null;
   focusPlaceId: string | null;
   focusTrigger: number;
   fitTrigger: number;
@@ -20,6 +23,7 @@ export interface LeafletMapProps {
   activeCityId: string | null;
   addPinMode: boolean;
   onSelectPlace: (placeId: string) => void;
+  onSelectNoteEntry?: (entryId: string) => void;
   onMapClick: (coords: GeoPoint) => void;
   onTileFallback: (reason: TileFallbackReason) => void;
 }
@@ -39,7 +43,10 @@ export function LeafletMap({
   places,
   routes,
   orderByPlaceId,
+  noteCountByPlaceId,
+  freeformNoteEntries = [],
   selectedPlaceId,
+  selectedNoteEntryId = null,
   focusPlaceId,
   focusTrigger,
   fitTrigger,
@@ -48,6 +55,7 @@ export function LeafletMap({
   activeCityId,
   addPinMode,
   onSelectPlace,
+  onSelectNoteEntry,
   onMapClick,
   onTileFallback
 }: LeafletMapProps) {
@@ -56,6 +64,7 @@ export function LeafletMap({
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelectPlace);
+  const onSelectNoteRef = useRef(onSelectNoteEntry);
   const onMapClickRef = useRef(onMapClick);
   const onTileFallbackRef = useRef(onTileFallback);
   const addPinModeRef = useRef(addPinMode);
@@ -70,6 +79,10 @@ export function LeafletMap({
   useEffect(() => {
     onSelectRef.current = onSelectPlace;
   }, [onSelectPlace]);
+
+  useEffect(() => {
+    onSelectNoteRef.current = onSelectNoteEntry;
+  }, [onSelectNoteEntry]);
 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
@@ -298,6 +311,7 @@ export function LeafletMap({
           category: place.category,
           name: place.name,
           order,
+          noteCount: noteCountByPlaceId?.get(place.id) ?? 0,
           isActive
         }),
         iconSize: [34, 34],
@@ -316,7 +330,80 @@ export function LeafletMap({
       });
       marker.addTo(markerLayer);
     }
-  }, [places, routes, orderByPlaceId, selectedPlaceId, themeId, themeOverrideKey, activeCityId, zoomVersion]);
+
+    // Subtle pins for geolocated freeform journal entries (nudged away from place pins & 44x44 touch area)
+    const noteEntriesWithCoords = freeformNoteEntries.filter(
+      (e): e is JournalEntry & { coordinates: GeoPoint } => Boolean(e.coordinates)
+    );
+    const noteProjected = noteEntriesWithCoords.map((entry) => {
+      const pt = map.latLngToContainerPoint([entry.coordinates.lat, entry.coordinates.lng]);
+      return { id: entry.id, x: pt.x, y: pt.y };
+    });
+    const placeObstacles = spread.map((s) => ({ x: s.x, y: s.y - 17 }));
+    const noteSeparated = separateSecondaryPoints(noteProjected, placeObstacles, {
+      minObstacleDistancePx: 46,
+      minPeerDistancePx: 32
+    });
+    const noteSepById = new Map(noteSeparated.map((s) => [s.id, s]));
+    const noteColor = readCssToken('--tg-accent-primary', '#B84A32');
+
+    for (const entry of noteEntriesWithCoords) {
+      const s = noteSepById.get(entry.id);
+      const trueLatLng: L.LatLngExpression = [entry.coordinates.lat, entry.coordinates.lng];
+      const displayLatLng: L.LatLngExpression =
+        s && s.offsetDistance > 4 ? map.containerPointToLatLng([s.x, s.y]) : trueLatLng;
+
+      if (s && s.offsetDistance > 4) {
+        L.polyline([trueLatLng, displayLatLng], {
+          color: noteColor,
+          weight: 1.1,
+          dashArray: '2 2.5',
+          opacity: 0.52,
+          interactive: false
+        }).addTo(markerLayer);
+        L.circleMarker(trueLatLng, {
+          radius: 2.2,
+          color: noteColor,
+          weight: 1.1,
+          fillColor: casingColor,
+          fillOpacity: 1,
+          opacity: 0.55,
+          interactive: false
+        }).addTo(markerLayer);
+      }
+
+      const isNoteActive = entry.id === selectedNoteEntryId;
+      const label = entry.adHocPlaceName || entry.title || '自由随笔';
+      const noteIcon = L.divIcon({
+        className: 'tg-leaflet-pin-wrapper tg-leaflet-note-wrapper',
+        html: buildLeafletNotePinHtml({ label, isActive: isNoteActive }),
+        iconSize: [44, 44],
+        iconAnchor: [22, 22]
+      });
+      const marker = L.marker(displayLatLng, {
+        icon: noteIcon,
+        zIndexOffset: isNoteActive ? 550 : -50,
+        title: `自由随笔：${label}`,
+        alt: `自由随笔：${label}`
+      });
+      marker.on('click', () => {
+        onSelectNoteRef.current?.(entry.id);
+      });
+      marker.addTo(markerLayer);
+    }
+  }, [
+    places,
+    routes,
+    orderByPlaceId,
+    noteCountByPlaceId,
+    freeformNoteEntries,
+    selectedPlaceId,
+    selectedNoteEntryId,
+    themeId,
+    themeOverrideKey,
+    activeCityId,
+    zoomVersion
+  ]);
 
   // Reset tile-error tracking window when switching city so uncached cities degrade cleanly.
   useEffect(() => {

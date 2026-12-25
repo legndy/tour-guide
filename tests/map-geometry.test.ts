@@ -15,6 +15,7 @@ import {
   projectPointOnBoundsPercent,
   projectPointToViewport,
   resolveActiveHandDrawnMap,
+  separateSecondaryPoints,
   spreadOverlappingPoints,
   unprojectPercentToPoint,
   unprojectViewportToPoint
@@ -217,5 +218,53 @@ describe('Map Geometry, Projection & Multi-city Map Helpers', () => {
       return r >= 6 && r <= 12;
     });
     expect(landmarkCircles).toHaveLength(0);
+  });
+
+  it('nudges secondary freeform note pins away from fixed place pins and respects label exclusion rects (m4)', () => {
+    const obstacles = [
+      { x: 200, y: 200 },
+      { x: 246, y: 200 }
+    ];
+    const result = separateSecondaryPoints(
+      [
+        { id: 'note-near', x: 205, y: 204 },
+        { id: 'note-coincident', x: 200, y: 200 },
+        { id: 'note-far', x: 460, y: 120 }
+      ],
+      obstacles,
+      {
+        minObstacleDistancePx: 46,
+        minPeerDistancePx: 32,
+        boundsWidth: 600,
+        boundsHeight: 400,
+        edgePadding: 20
+      }
+    );
+    const byId = new Map(result.map((r) => [r.id, r]));
+    const near = byId.get('note-near')!;
+    const coincident = byId.get('note-coincident')!;
+    const far = byId.get('note-far')!;
+
+    for (const obs of obstacles) {
+      expect(Math.hypot(near.x - obs.x, near.y - obs.y)).toBeGreaterThanOrEqual(45.5);
+      expect(Math.hypot(coincident.x - obs.x, coincident.y - obs.y)).toBeGreaterThanOrEqual(45.5);
+    }
+    expect(Math.hypot(near.x - coincident.x, near.y - coincident.y)).toBeGreaterThanOrEqual(31.5);
+    expect(near.anchorX).toBe(205);
+    expect(near.anchorY).toBe(204);
+    expect(near.offsetDistance).toBeGreaterThan(4);
+    expect(far.offsetDistance).toBe(0);
+
+    // Label placement avoids exclusion rects placed where a note pin sits
+    const labels = computeLabelPlacements(
+      [{ id: 'hotel', name: 'Hotel Smeraldo Roma', x: 300, y: 260, priority: 100, alwaysShow: true }],
+      {
+        viewportWidth: 700,
+        viewportHeight: 500,
+        exclusionRects: [{ left: 260, top: 265, right: 340, bottom: 300 }] // blocks 'bottom'
+      }
+    );
+    expect(labels.get('hotel')?.showLabel).toBe(true);
+    expect(labels.get('hotel')?.placement).not.toBe('bottom');
   });
 });

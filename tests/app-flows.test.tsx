@@ -38,6 +38,24 @@ async function flushAsync(rounds = 6): Promise<void> {
   }
 }
 
+async function waitForSelector<T extends Element = HTMLElement>(
+  rootEl: ParentNode,
+  selector: string,
+  timeoutMs = 5000
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (true) {
+    const found = rootEl.querySelector<T>(selector);
+    if (found) return found;
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out waiting for ${selector} after ${timeoutMs}ms`);
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+}
+
 describe('Core Tour Guide UI Flows & IndexedDB Persistence', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -85,7 +103,7 @@ describe('Core Tour Guide UI Flows & IndexedDB Persistence', () => {
     await act(async () => {
       root.render(<App storage={storage} activeTripStorageKey={storageKey} />);
     });
-    await flushAsync(8);
+    await waitForSelector(container, '[data-testid="day-tab-1"]');
   }
 
   it('seeds Rome sample trip, browses St. Peter highlights & Da Enzo dishes, and keeps single-city UI uncluttered', async () => {

@@ -1,0 +1,844 @@
+/* Field Journal Notes, Photo Lightbox, Offline Voice Recorder & Player (100% var(--tg-*) themed) */
+
+/* Header & stats */
+.tg-notes-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-4);
+}
+
+.tg-notes-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-3);
+}
+
+@media (min-width: 640px) {
+  .tg-notes-hero {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--tg-space-4);
+  }
+
+  .tg-notes-quick-bar {
+    flex-wrap: nowrap;
+  }
+}
+
+.tg-notes-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--tg-space-2);
+}
+
+.tg-notes-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tg-space-2);
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tg-notes-quick-bar .tg-btn {
+  white-space: nowrap;
+}
+
+/* Filter bar */
+.tg-notes-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-2);
+  padding: var(--tg-space-3);
+  border-radius: var(--tg-radius-lg);
+  background-color: var(--tg-bg-surface);
+  border: 1px solid var(--tg-border-subtle);
+}
+
+.tg-notes-filter-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.tg-notes-filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.tg-notes-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-border-subtle);
+  background-color: var(--tg-bg-canvas);
+  color: var(--tg-text-secondary);
+  font-size: var(--tg-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color var(--tg-transition-fast),
+    border-color var(--tg-transition-fast),
+    color var(--tg-transition-fast);
+}
+
+.tg-notes-chip:hover {
+  border-color: var(--tg-border-strong);
+  color: var(--tg-text-primary);
+}
+
+.tg-notes-chip[aria-pressed='true'] {
+  background-color: var(--tg-accent-primary);
+  border-color: var(--tg-accent-primary);
+  color: var(--tg-text-on-accent);
+  font-weight: 600;
+}
+
+/* Timeline grouping */
+.tg-notes-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-4);
+}
+
+.tg-notes-day-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-3);
+}
+
+.tg-notes-day-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--tg-space-2);
+  font-family: var(--tg-font-mono);
+  font-size: var(--tg-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--tg-text-secondary);
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--tg-border-strong);
+}
+
+.tg-notes-entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-3);
+}
+
+/* Single journal entry card */
+.tg-note-card {
+  background-color: var(--tg-bg-surface);
+  border: 1px solid var(--tg-border-subtle);
+  border-radius: var(--tg-radius-lg);
+  box-shadow: var(--tg-shadow-card);
+  padding: var(--tg-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition: border-color var(--tg-transition-fast), box-shadow var(--tg-transition-fast);
+}
+
+.tg-note-card-focused {
+  border-color: var(--tg-accent-primary);
+  box-shadow: 0 0 0 3px var(--tg-accent-soft), var(--tg-shadow-card);
+}
+
+.tg-note-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tg-space-2);
+  flex-wrap: wrap;
+}
+
+.tg-note-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tg-note-place-link {
+  appearance: none;
+  border: 1px solid transparent;
+  background-color: var(--tg-accent-soft);
+  color: var(--tg-accent-primary);
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: var(--tg-radius-pill);
+  font-size: var(--tg-text-xs);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  max-width: 100%;
+  transition: border-color var(--tg-transition-fast), background-color var(--tg-transition-fast);
+}
+
+.tg-note-place-link:hover {
+  border-color: var(--tg-accent-primary);
+}
+
+.tg-note-timestamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--tg-font-mono);
+  font-size: var(--tg-text-xs);
+  color: var(--tg-text-muted);
+  white-space: nowrap;
+}
+
+.tg-note-title {
+  font-family: var(--tg-font-display);
+  font-size: var(--tg-text-lg);
+  font-weight: 700;
+  color: var(--tg-text-primary);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.tg-note-text {
+  font-size: var(--tg-text-base);
+  line-height: var(--tg-line-height-body);
+  color: var(--tg-text-primary);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tg-note-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tg-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tg-space-2);
+  padding-top: var(--tg-space-2);
+  border-top: 1px solid var(--tg-border-subtle);
+}
+
+.tg-note-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tg-note-actions .tg-btn-sm {
+  min-height: 44px;
+}
+
+/* Photo grid inside a note */
+.tg-note-photo-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+
+.tg-note-photo-grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.tg-note-photo-grid-3 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (min-width: 520px) {
+  .tg-note-photo-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.tg-note-photo-btn {
+  appearance: none;
+  border: 1px solid var(--tg-border-subtle);
+  background-color: var(--tg-bg-subtle);
+  padding: 0;
+  margin: 0;
+  border-radius: var(--tg-radius-md);
+  overflow: hidden;
+  cursor: zoom-in;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  position: relative;
+}
+
+.tg-note-photo-grid-1 .tg-note-photo-btn {
+  aspect-ratio: 16 / 10;
+  max-height: 360px;
+}
+
+.tg-note-photo-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform var(--tg-transition-base);
+}
+
+.tg-note-photo-btn:hover img {
+  transform: scale(1.02);
+}
+
+.tg-note-photo-btn .tg-media-fallback {
+  height: 100%;
+}
+
+/* Audio player */
+.tg-note-audio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tg-audio-player {
+  display: flex;
+  align-items: center;
+  gap: var(--tg-space-3);
+  padding: 10px 12px;
+  border-radius: var(--tg-radius-md);
+  background-color: var(--tg-bg-canvas);
+  border: 1px solid var(--tg-border-subtle);
+  min-width: 0;
+}
+
+.tg-audio-player-compact {
+  padding: 8px 10px;
+}
+
+.tg-audio-play-btn {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-accent-primary);
+  background-color: var(--tg-accent-primary);
+  color: var(--tg-text-on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: opacity var(--tg-transition-fast), transform var(--tg-transition-fast);
+}
+
+.tg-audio-play-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.tg-audio-play-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.tg-audio-play-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tg-audio-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tg-audio-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--tg-text-xs);
+}
+
+.tg-audio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--tg-text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tg-audio-time {
+  font-family: var(--tg-font-mono);
+  font-size: 0.72rem;
+  color: var(--tg-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tg-audio-slider {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--tg-accent-primary);
+  cursor: pointer;
+}
+
+.tg-audio-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tg-audio-error {
+  font-size: var(--tg-text-xs);
+  color: var(--tg-accent-primary);
+}
+
+.tg-audio-remove-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* Voice recorder control */
+.tg-recorder-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-2);
+  padding: var(--tg-space-3);
+  border-radius: var(--tg-radius-md);
+  border: 1px dashed var(--tg-border-strong);
+  background-color: var(--tg-bg-canvas);
+}
+
+.tg-recorder-idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tg-space-2);
+}
+
+.tg-recorder-active {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-2);
+}
+
+@media (min-width: 520px) {
+  .tg-recorder-active {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.tg-recorder-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--tg-text-sm);
+  font-weight: 600;
+  color: var(--tg-text-primary);
+}
+
+.tg-recorder-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--tg-radius-pill);
+  background-color: var(--tg-accent-primary);
+  flex-shrink: 0;
+}
+
+.tg-recorder-dot-pulse {
+  animation: tg-pulse-rec 1.1s ease-in-out infinite;
+}
+
+@keyframes tg-pulse-rec {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.84);
+  }
+}
+
+.tg-recorder-timer {
+  font-family: var(--tg-font-mono);
+  font-size: var(--tg-text-sm);
+  color: var(--tg-accent-primary);
+}
+
+.tg-recorder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tg-space-2);
+}
+
+.tg-recorder-actions .tg-btn-sm {
+  min-height: 44px;
+}
+
+.tg-recorder-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--tg-radius-sm);
+  background-color: var(--tg-accent-soft);
+  color: var(--tg-text-primary);
+  font-size: var(--tg-text-xs);
+  line-height: 1.5;
+}
+
+/* Note Editor */
+.tg-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-3);
+}
+
+.tg-note-editor-card {
+  background-color: var(--tg-bg-surface);
+  border: 1px solid var(--tg-border-strong);
+  border-radius: var(--tg-radius-lg);
+  box-shadow: var(--tg-shadow-card);
+  padding: var(--tg-space-4);
+}
+
+.tg-note-media-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tg-space-2);
+  align-items: center;
+}
+
+.tg-note-staged-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.tg-note-staged-photo {
+  position: relative;
+  border-radius: var(--tg-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--tg-border-subtle);
+  aspect-ratio: 1;
+  background-color: var(--tg-bg-subtle);
+}
+
+.tg-note-staged-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tg-note-staged-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-bg-elevated);
+  background-color: color-mix(in srgb, var(--tg-text-primary) 78%, transparent);
+  color: var(--tg-bg-elevated);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tg-note-mood-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tg-mood-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-border-subtle);
+  background-color: var(--tg-bg-canvas);
+  color: var(--tg-text-secondary);
+  font-size: var(--tg-text-xs);
+  cursor: pointer;
+}
+
+.tg-mood-chip[aria-pressed='true'] {
+  background-color: var(--tg-accent-soft);
+  border-color: var(--tg-accent-primary);
+  color: var(--tg-accent-primary);
+  font-weight: 600;
+}
+
+.tg-note-attach-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-2);
+  padding: var(--tg-space-3);
+  border-radius: var(--tg-radius-md);
+  background-color: var(--tg-bg-canvas);
+  border: 1px solid var(--tg-border-subtle);
+}
+
+.tg-note-attach-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Place detail embedded journal section */
+.tg-place-journal-section {
+  margin-top: var(--tg-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tg-space-3);
+}
+
+.tg-place-journal-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tg-space-2);
+}
+
+/* Photo Lightbox */
+.tg-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--tg-space-3);
+  color: var(--tg-bg-elevated);
+}
+
+.tg-lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--tg-text-primary) 92%, black);
+}
+
+.tg-lightbox-topbar,
+.tg-lightbox-stage,
+.tg-lightbox-caption-bar {
+  position: relative;
+  z-index: 1;
+}
+
+.tg-lightbox-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tg-space-2);
+}
+
+.tg-lightbox-counter {
+  font-family: var(--tg-font-mono);
+  font-size: var(--tg-text-sm);
+  padding: 6px 12px;
+  border-radius: var(--tg-radius-pill);
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.tg-lightbox-close-btn,
+.tg-lightbox-nav-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: rgba(0, 0, 0, 0.42);
+  color: #FFFFFF;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--tg-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tg-lightbox-close-btn:hover,
+.tg-lightbox-nav-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.tg-lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tg-space-2);
+  padding: var(--tg-space-2) 0;
+}
+
+.tg-lightbox-img-wrap {
+  flex: 1;
+  min-width: 0;
+  max-height: 74dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tg-lightbox-img {
+  max-width: 100%;
+  max-height: 74dvh;
+  object-fit: contain;
+  border-radius: var(--tg-radius-md);
+  box-shadow: var(--tg-shadow-floating);
+}
+
+.tg-lightbox-caption-bar {
+  text-align: center;
+  padding: var(--tg-space-2) var(--tg-space-3);
+  font-size: var(--tg-text-sm);
+}
+
+.tg-lightbox-caption-text {
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+.tg-lightbox-caption-meta {
+  font-family: var(--tg-font-mono);
+  font-size: var(--tg-text-xs);
+  opacity: 0.8;
+}
+
+/* Low-friction global floating quick note button (avoids bottom nav & desktop sidebar) */
+.tg-quick-note-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--tg-nav-height) + 14px + var(--tg-safe-bottom));
+  z-index: 35;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-accent-primary);
+  background-color: var(--tg-accent-primary);
+  color: var(--tg-text-on-accent);
+  font-size: var(--tg-text-sm);
+  font-weight: 600;
+  box-shadow: var(--tg-shadow-floating);
+  cursor: pointer;
+  transition: transform var(--tg-transition-fast), opacity var(--tg-transition-fast);
+}
+
+.tg-quick-note-fab:hover {
+  opacity: 0.94;
+}
+
+.tg-quick-note-fab:active {
+  transform: scale(0.96);
+}
+
+@media (min-width: 960px) {
+  .tg-quick-note-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+}
+
+/* Map pin note-count badge & freeform note marker */
+.tg-pin-note-count {
+  position: absolute;
+  bottom: -6px;
+  left: -6px;
+  transform: rotate(45deg);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--tg-radius-pill);
+  background-color: var(--tg-accent-secondary);
+  color: var(--tg-text-on-accent);
+  border: 1.5px solid var(--tg-bg-elevated);
+  font-family: var(--tg-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--tg-text-primary) 22%, transparent);
+}
+
+.tg-map-note-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--tg-radius-pill);
+  background-color: var(--tg-bg-surface);
+  color: var(--tg-accent-primary);
+  border: 2px solid var(--tg-accent-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--tg-text-primary) 22%, transparent);
+  transition: transform var(--tg-transition-fast), background-color var(--tg-transition-fast);
+}
+
+.tg-map-note-pin-active {
+  background-color: var(--tg-accent-primary);
+  color: var(--tg-text-on-accent);
+  transform: scale(1.16);
+  box-shadow:
+    0 0 0 4px var(--tg-accent-soft),
+    0 4px 12px color-mix(in srgb, var(--tg-text-primary) 28%, transparent);
+}
+
+.tg-leaflet-note-wrapper {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.tg-map-note-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 8;
+}
+
+.tg-map-note-btn-active {
+  z-index: 32;
+}
+
+.tg-map-note-btn:hover,
+.tg-map-note-btn:focus-visible {
+  z-index: 36;
+}

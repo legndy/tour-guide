@@ -3,6 +3,7 @@ import { PLACE_CATEGORY_LABELS, buildGoogleMapsUrl } from '../../utils/index.ts'
 import {
   IconArrowRight,
   IconClose,
+  IconFeather,
   IconMapPin,
   IconNavigation
 } from '../common/Icons.tsx';
@@ -12,7 +13,9 @@ export interface PinSummaryCardProps {
   order?: number;
   dayTitle?: string;
   cityName?: string;
+  noteCount?: number;
   onOpenDetail: (placeId: string) => void;
+  onOpenPlaceJournal?: (placeId: string) => void;
   onClose: () => void;
 }
 
@@ -21,7 +24,9 @@ export function PinSummaryCard({
   order,
   dayTitle,
   cityName,
+  noteCount = 0,
   onOpenDetail,
+  onOpenPlaceJournal,
   onClose
 }: PinSummaryCardProps) {
   const navUrl = buildGoogleMapsUrl({
@@ -54,6 +59,12 @@ export function PinSummaryCard({
             )}
             {dishesCount > 0 && (
               <span className="tg-badge">{dishesCount} 道推荐菜</span>
+            )}
+            {noteCount > 0 && (
+              <span className="tg-badge tg-badge-secondary" data-testid="map-pin-summary-notes-badge">
+                <IconFeather size={11} />
+                {noteCount} 条随手记
+              </span>
             )}
           </div>
           <h2 className="tg-pin-summary-title">{place.name}</h2>
@@ -94,6 +105,17 @@ export function PinSummaryCard({
           查看导览详情
           <IconArrowRight size={15} />
         </button>
+        {onOpenPlaceJournal && (
+          <button
+            type="button"
+            className="tg-btn tg-btn-soft tg-btn-sm"
+            onClick={() => onOpenPlaceJournal(place.id)}
+            data-testid="map-pin-open-journal"
+          >
+            <IconFeather size={14} />
+            {noteCount > 0 ? `随手记 (${noteCount})` : '记一笔'}
+          </button>
+        )}
         {navUrl && (
           <a
             href={navUrl}

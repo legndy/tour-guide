@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
-import type { GeoPoint, Place } from '../../types/index.ts';
+import type { GeoPoint, JournalEntry, Place } from '../../types/index.ts';
 import type { DayRoute, LayoutRect } from '../../utils/index.ts';
 import {
   buildScaleBar,
@@ -9,20 +9,25 @@ import {
   formatLatitude,
   formatLongitude,
   projectPointToViewport,
+  separateSecondaryPoints,
   spreadOverlappingPoints,
   unprojectViewportToPoint
 } from '../../utils/index.ts';
 import { IconWifiOff } from '../common/Icons.tsx';
-import { MapPinButton } from './MapPinMarker.tsx';
+import { MapNotePinButton, MapPinButton } from './MapPinMarker.tsx';
 
 export interface SchematicMapProps {
   places: readonly Place[];
   routes: readonly DayRoute[];
   orderByPlaceId: ReadonlyMap<string, number>;
+  noteCountByPlaceId?: ReadonlyMap<string, number>;
+  freeformNoteEntries?: readonly JournalEntry[];
   selectedPlaceId: string | null;
+  selectedNoteEntryId?: string | null;
   addPinMode: boolean;
   fallbackNotice?: string | null;
   onSelectPlace: (placeId: string) => void;
+  onSelectNoteEntry?: (entryId: string) => void;
   onMapClick: (coords: GeoPoint) => void;
 }
 
@@ -36,10 +41,14 @@ export function SchematicMap({
   places,
   routes,
   orderByPlaceId,
+  noteCountByPlaceId,
+  freeformNoteEntries = [],
   selectedPlaceId,
+  selectedNoteEntryId = null,
   addPinMode,
   fallbackNotice,
   onSelectPlace,
+  onSelectNoteEntry,
   onMapClick
 }: SchematicMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -97,6 +106,36 @@ export function SchematicMap({
     });
   }, [places, bounds, size.width, size.height]);
 
+  const projectedNoteEntries = useMemo(() => {
+    const raw = freeformNoteEntries
+      .filter((e): e is JournalEntry & { coordinates: GeoPoint } => Boolean(e.coordinates))
+      .map((entry) => ({
+        entry,
+        anchor: projectPointToViewport(entry.coordinates, bounds, size.width, size.height, PADDING)
+      }));
+    const separated = separateSecondaryPoints(
+      raw.map((item) => ({ id: item.entry.id, x: item.anchor.x, y: item.anchor.y })),
+      projectedPlaces.map((item) => ({ x: item.pos.x, y: item.pos.y - 17 })),
+      {
+        minObstacleDistancePx: 46,
+        minPeerDistancePx: 32,
+        boundsWidth: size.width,
+        boundsHeight: size.height,
+        edgePadding: 24
+      }
+    );
+    const sepById = new Map(separated.map((s) => [s.id, s]));
+    return raw.map((item) => {
+      const s = sepById.get(item.entry.id)!;
+      return {
+        entry: item.entry,
+        anchor: item.anchor,
+        pos: { x: s.x, y: s.y },
+        offsetDistance: s.offsetDistance
+      };
+    });
+  }, [freeformNoteEntries, projectedPlaces, bounds, size.width, size.height]);
+
   const labelPlacements = useMemo(() => {
     const exclusionRects: LayoutRect[] = [
       // Compass rose (top-right)
@@ -106,6 +145,14 @@ export function SchematicMap({
     ];
     if (fallbackNotice) {
       exclusionRects.push({ left: Math.max(8, size.width - 240), top: 6, right: size.width - 6, bottom: 44 });
+    }
+    for (const note of projectedNoteEntries) {
+      exclusionRects.push({
+        left: note.pos.x - 16,
+        top: note.pos.y - 16,
+        right: note.pos.x + 16,
+        bottom: note.pos.y + 16
+      });
     }
     return computeLabelPlacements(
       projectedPlaces.map(({ place, pos }) => {
@@ -128,7 +175,7 @@ export function SchematicMap({
         exclusionRects
       }
     );
-  }, [projectedPlaces, orderByPlaceId, selectedPlaceId, size.width, size.height, fallbackNotice]);
+  }, [projectedPlaces, projectedNoteEntries, orderByPlaceId, selectedPlaceId, size.width, size.height, fallbackNotice]);
 
   const projectedRoutes = useMemo(
     () =>
@@ -296,6 +343,29 @@ export function SchematicMap({
                 />
               </g>
             ))}
+          {projectedNoteEntries
+            .filter((item) => item.offsetDistance > 4)
+            .map(({ entry, anchor, pos }) => (
+              <g key={`note-leader-${entry.id}`} opacity="0.52">
+                <line
+                  x1={anchor.x}
+                  y1={anchor.y}
+                  x2={pos.x}
+                  y2={pos.y}
+                  stroke="var(--tg-accent-primary)"
+                  strokeWidth="1"
+                  strokeDasharray="2 2.5"
+                />
+                <circle
+                  cx={anchor.x}
+                  cy={anchor.y}
+                  r="2.2"
+                  fill="var(--tg-bg-elevated)"
+                  stroke="var(--tg-accent-primary)"
+                  strokeWidth="1.1"
+                />
+              </g>
+            ))}
         </g>
 
         {/* Classic compass rose */}
@@ -341,6 +411,7 @@ export function SchematicMap({
               leftPx={pos.x}
               topPx={pos.y}
               order={orderByPlaceId.get(place.id)}
+              noteCount={noteCountByPlaceId?.get(place.id) ?? 0}
               isActive={place.id === selectedPlaceId}
               showLabel={placementInfo.showLabel}
               labelPlacement={placementInfo.placement}
@@ -348,6 +419,17 @@ export function SchematicMap({
             />
           );
         })}
+        {projectedNoteEntries.map(({ entry, pos }) => (
+          <MapNotePinButton
+            key={entry.id}
+            entryId={entry.id}
+            label={entry.adHocPlaceName || entry.title || '自由随笔'}
+            leftPx={pos.x}
+            topPx={pos.y}
+            isActive={entry.id === selectedNoteEntryId}
+            onSelect={(id) => onSelectNoteEntry?.(id)}
+          />
+        ))}
       </div>
 
       {/* Fallback status pill */}

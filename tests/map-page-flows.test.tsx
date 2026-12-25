@@ -35,6 +35,24 @@ async function flushAsync(rounds = 8): Promise<void> {
   }
 }
 
+async function waitForSelector<T extends Element = HTMLElement>(
+  rootEl: ParentNode,
+  selector: string,
+  timeoutMs = 5000
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (true) {
+    const found = rootEl.querySelector<T>(selector);
+    if (found) return found;
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out waiting for ${selector} after ${timeoutMs}ms`);
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+}
+
 describe('MapPage Interactive Flows, Offline Fallback, Hand-Drawn Overlay & KML UI', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -83,10 +101,11 @@ describe('MapPage Interactive Flows, Offline Fallback, Hand-Drawn Overlay & KML 
     await act(async () => {
       root.render(<App storage={storage} activeTripStorageKey={storageKey} />);
     });
-    await flushAsync(8);
+    const navMapBtn = await waitForSelector<HTMLButtonElement>(container, '[data-testid="nav-map"]');
     await act(async () => {
-      (container.querySelector('[data-testid="nav-map"]') as HTMLButtonElement).click();
+      navMapBtn.click();
     });
+    await waitForSelector(container, '[data-testid="map-page"]');
     await flushAsync(4);
   }
 

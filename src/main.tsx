@@ -7,6 +7,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/guide.css';
 import './styles/map.css';
+import './styles/notes.css';
 import App from './App.tsx';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {

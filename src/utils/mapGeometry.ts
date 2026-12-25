@@ -593,6 +593,127 @@ export function spreadOverlappingPoints(
   }));
 }
 
+export interface ObstaclePointInput {
+  x: number;
+  y: number;
+}
+
+/**
+ * Deterministically nudge secondary markers (e.g. geolocated freeform journal pins)
+ * away from fixed primary place pin centers and from each other so primary pins and
+ * badges are never occluded.
+ */
+export function separateSecondaryPoints(
+  points: readonly SpreadPointInput[],
+  obstacles: readonly ObstaclePointInput[],
+  options: {
+    minObstacleDistancePx?: number;
+    minPeerDistancePx?: number;
+    boundsWidth?: number;
+    boundsHeight?: number;
+    edgePadding?: number;
+    iterations?: number;
+  } = {}
+): SpreadPointResult[] {
+  const minObstacleDist = options.minObstacleDistancePx ?? 44;
+  const minPeerDist = options.minPeerDistancePx ?? 32;
+  const edgePad = options.edgePadding ?? 24;
+  const maxIter = options.iterations ?? 24;
+  const hasWidth = typeof options.boundsWidth === 'number' && options.boundsWidth > edgePad * 2;
+  const hasHeight = typeof options.boundsHeight === 'number' && options.boundsHeight > edgePad * 2;
+
+  const nodes = points.map((p, index) => ({
+    id: p.id,
+    anchorX: p.x,
+    anchorY: p.y,
+    x: p.x,
+    y: p.y,
+    index
+  }));
+
+  if (nodes.length > 0 && (obstacles.length > 0 || nodes.length > 1)) {
+    for (let iter = 0; iter < maxIter; iter += 1) {
+      let moved = false;
+
+      // Push secondary points strictly away from fixed primary obstacles.
+      for (const n of nodes) {
+        for (const obs of obstacles) {
+          let dx = n.x - obs.x;
+          let dy = n.y - obs.y;
+          let dist = Math.hypot(dx, dy);
+          if (dist >= minObstacleDist) continue;
+
+          if (dist < 0.01) {
+            const angle = ((n.index + 1) * 2.39996) % (Math.PI * 2);
+            dx = Math.cos(angle);
+            dy = Math.sin(angle);
+            dist = 1;
+          } else {
+            dx /= dist;
+            dy /= dist;
+          }
+
+          const push = minObstacleDist - dist + 0.5;
+          n.x += dx * push;
+          n.y += dy * push;
+          moved = true;
+        }
+      }
+
+      // Separate secondary points from one another.
+      for (let i = 0; i < nodes.length; i += 1) {
+        for (let j = i + 1; j < nodes.length; j += 1) {
+          const a = nodes[i];
+          const b = nodes[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy);
+          if (dist >= minPeerDist) continue;
+
+          if (dist < 0.01) {
+            const angle = ((a.index + b.index + 1) * 2.39996) % (Math.PI * 2);
+            dx = Math.cos(angle);
+            dy = Math.sin(angle);
+            dist = 1;
+          } else {
+            dx /= dist;
+            dy /= dist;
+          }
+
+          const push = (minPeerDist - dist) / 2 + 0.5;
+          a.x -= dx * push;
+          a.y -= dy * push;
+          b.x += dx * push;
+          b.y += dy * push;
+          moved = true;
+        }
+      }
+
+      if (hasWidth || hasHeight) {
+        for (const n of nodes) {
+          if (hasWidth) {
+            n.x = clamp(n.x, edgePad, options.boundsWidth! - edgePad);
+          }
+          if (hasHeight) {
+            n.y = clamp(n.y, edgePad, options.boundsHeight! - edgePad);
+          }
+        }
+      }
+
+      if (!moved) break;
+    }
+  }
+
+  return nodes.map((n) => ({
+    id: n.id,
+    x: Number(n.x.toFixed(2)),
+    y: Number(n.y.toFixed(2)),
+    anchorX: Number(n.anchorX.toFixed(2)),
+    anchorY: Number(n.anchorY.toFixed(2)),
+    offsetDistance: Number(Math.hypot(n.x - n.anchorX, n.y - n.anchorY).toFixed(2))
+  }));
+}
+
 function rectsOverlap(a: LayoutRect, b: LayoutRect, margin = 3): boolean {
   return (
     a.left - margin < b.right &&

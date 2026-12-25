@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  IconArrowRight,
+  IconClose,
   IconCrosshair,
   IconDownload,
+  IconFeather,
   IconFitBounds,
   IconImage,
   IconMap,
+  IconMapPin,
   IconWifiOff
 } from '../components/common/Icons.tsx';
 import { CityFilterBar } from '../components/guide/CityFilterBar.tsx';
@@ -30,6 +34,7 @@ import {
   MAP_LEGEND_CATEGORIES,
   PLACE_CATEGORY_LABELS,
   buildDayRoutes,
+  formatJournalTimestamp,
   getCategoryColorVar,
   getCategoryIconPaths,
   resolveActiveHandDrawnMap
@@ -47,6 +52,8 @@ export interface MapPageProps {
   onClearFocusPlace: () => void;
   onSelectCity: (cityId: string | null) => void;
   onOpenPlaceDetail: (placeId: string) => void;
+  onOpenPlaceJournal?: (placeId: string) => void;
+  onOpenNoteEntry?: (entryId: string) => void;
   onAddPlace: (
     place: Place,
     dayNumber: number | null,
@@ -73,6 +80,8 @@ export function MapPage({
   onClearFocusPlace,
   onSelectCity,
   onOpenPlaceDetail,
+  onOpenPlaceJournal,
+  onOpenNoteEntry,
   onAddPlace,
   onImportKmlPlaces,
   onSaveHandDrawnMap,
@@ -90,6 +99,7 @@ export function MapPage({
   const [userViewMode, setUserViewMode] = useState<MapViewMode>('tiles');
   const [filterDayNumber, setFilterDayNumber] = useState<number | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [selectedNoteEntryId, setSelectedNoteEntryId] = useState<string | null>(null);
   const [leafletFocusPlaceId, setLeafletFocusPlaceId] = useState<string | null>(null);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [fitTrigger, setFitTrigger] = useState(0);
@@ -230,6 +240,29 @@ export function MapPage({
     setFocusTrigger((n) => n + 1);
     onClearFocusPlace();
   }, [focusPlaceId, placesById, hasMultiCity, activeCityId, onSelectCity, onClearFocusPlace]);
+
+  // Aggregate journal note counts per place and geolocated freeform entries.
+  const noteCountByPlaceId = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of trip.journal.entries) {
+      if (!entry.placeId) continue;
+      counts.set(entry.placeId, (counts.get(entry.placeId) ?? 0) + 1);
+    }
+    return counts;
+  }, [trip.journal.entries]);
+
+  const freeformNoteEntries = useMemo(() => {
+    return trip.journal.entries.filter((entry) => {
+      if (entry.placeId || !entry.coordinates) return false;
+      if (filterDayNumber !== null && entry.dayNumber !== filterDayNumber) return false;
+      return true;
+    });
+  }, [trip.journal.entries, filterDayNumber]);
+
+  const selectedNoteEntry = useMemo(() => {
+    if (!selectedNoteEntryId) return null;
+    return freeformNoteEntries.find((e) => e.id === selectedNoteEntryId) ?? null;
+  }, [selectedNoteEntryId, freeformNoteEntries]);
 
   // Clear selected pin if it's filtered out.
   const selectedPlace = useMemo(() => {
@@ -494,7 +527,10 @@ export function MapPage({
               places={visiblePlaces}
               routes={routes}
               orderByPlaceId={orderByPlaceId}
+              noteCountByPlaceId={noteCountByPlaceId}
+              freeformNoteEntries={freeformNoteEntries}
               selectedPlaceId={selectedPlaceId}
+              selectedNoteEntryId={selectedNoteEntryId}
               focusPlaceId={leafletFocusPlaceId}
               focusTrigger={focusTrigger}
               fitTrigger={fitTrigger}
@@ -503,7 +539,12 @@ export function MapPage({
               activeCityId={activeCityId}
               addPinMode={addPinMode}
               onSelectPlace={(id) => {
+                setSelectedNoteEntryId(null);
                 setSelectedPlaceId(id);
+              }}
+              onSelectNoteEntry={(entryId) => {
+                setSelectedPlaceId(null);
+                setSelectedNoteEntryId(entryId);
               }}
               onMapClick={handleMapClick}
               onTileFallback={handleTileFallback}
@@ -532,10 +573,20 @@ export function MapPage({
             places={visiblePlaces}
             routes={routes}
             orderByPlaceId={orderByPlaceId}
+            noteCountByPlaceId={noteCountByPlaceId}
+            freeformNoteEntries={freeformNoteEntries}
             selectedPlaceId={selectedPlaceId}
+            selectedNoteEntryId={selectedNoteEntryId}
             addPinMode={addPinMode}
             fallbackNotice={fallbackNoticeText}
-            onSelectPlace={(id) => setSelectedPlaceId(id)}
+            onSelectPlace={(id) => {
+              setSelectedNoteEntryId(null);
+              setSelectedPlaceId(id);
+            }}
+            onSelectNoteEntry={(entryId) => {
+              setSelectedPlaceId(null);
+              setSelectedNoteEntryId(entryId);
+            }}
             onMapClick={handleMapClick}
           />
         )}
@@ -552,9 +603,19 @@ export function MapPage({
             places={visiblePlaces}
             routes={routes}
             orderByPlaceId={orderByPlaceId}
+            noteCountByPlaceId={noteCountByPlaceId}
+            freeformNoteEntries={freeformNoteEntries}
             selectedPlaceId={selectedPlaceId}
+            selectedNoteEntryId={selectedNoteEntryId}
             addPinMode={addPinMode}
-            onSelectPlace={(id) => setSelectedPlaceId(id)}
+            onSelectPlace={(id) => {
+              setSelectedNoteEntryId(null);
+              setSelectedPlaceId(id);
+            }}
+            onSelectNoteEntry={(entryId) => {
+              setSelectedPlaceId(null);
+              setSelectedNoteEntryId(entryId);
+            }}
             onMapClick={handleMapClick}
           />
         )}
@@ -567,9 +628,75 @@ export function MapPage({
           order={orderByPlaceId.get(selectedPlace.id)}
           dayTitle={selectedDayTitle}
           cityName={selectedPlace.cityId ? cityById.get(selectedPlace.cityId)?.name : undefined}
+          noteCount={noteCountByPlaceId.get(selectedPlace.id) ?? 0}
           onOpenDetail={onOpenPlaceDetail}
+          onOpenPlaceJournal={onOpenPlaceJournal}
           onClose={() => setSelectedPlaceId(null)}
         />
+      )}
+
+      {/* Selected geolocated freeform journal entry summary card */}
+      {selectedNoteEntry && !selectedPlace && (
+        <article
+          className="tg-pin-summary"
+          data-testid="map-note-summary-card"
+          aria-label="自由随笔摘要"
+        >
+          <div className="tg-pin-summary-header">
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="tg-stop-meta" style={{ marginBottom: 4 }}>
+                <span className="tg-badge tg-badge-secondary">
+                  <IconFeather size={11} />
+                  {selectedNoteEntry.adHocPlaceName || '自由随笔'}
+                </span>
+                {selectedNoteEntry.dayNumber !== undefined && (
+                  <span className="tg-badge tg-badge-mono">D{selectedNoteEntry.dayNumber}</span>
+                )}
+                <span className="tg-meta-note">
+                  {formatJournalTimestamp(selectedNoteEntry.recordedAt)}
+                </span>
+              </div>
+              <h2 className="tg-pin-summary-title">
+                {selectedNoteEntry.title || selectedNoteEntry.adHocPlaceName || '旅途自由随笔'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="tg-icon-btn"
+              onClick={() => setSelectedNoteEntryId(null)}
+              aria-label="收起随笔摘要"
+            >
+              <IconClose size={17} />
+            </button>
+          </div>
+
+          {selectedNoteEntry.text && (
+            <p className="tg-stop-summary">{selectedNoteEntry.text}</p>
+          )}
+
+          {selectedNoteEntry.coordinates && (
+            <div className="tg-stop-meta" style={{ marginBottom: 0 }}>
+              <span className="tg-badge tg-badge-mono" style={{ fontSize: '0.68rem' }}>
+                <IconMapPin size={11} />
+                {selectedNoteEntry.coordinates.lat.toFixed(4)}, {selectedNoteEntry.coordinates.lng.toFixed(4)}
+              </span>
+            </div>
+          )}
+
+          {onOpenNoteEntry && (
+            <div className="tg-pin-summary-actions">
+              <button
+                type="button"
+                className="tg-btn tg-btn-primary tg-btn-sm"
+                onClick={() => onOpenNoteEntry(selectedNoteEntry.id)}
+                data-testid="map-note-open-journal-btn"
+              >
+                打开随手记查看
+                <IconArrowRight size={15} />
+              </button>
+            </div>
+          )}
+        </article>
       )}
 
       {/* Category legend */}
@@ -652,6 +779,9 @@ export function MapPage({
                     <span className="tg-map-place-row-meta">
                       {PLACE_CATEGORY_LABELS[place.category]}
                       {place.neighborhood ? ` · ${place.neighborhood}` : ''}
+                      {(noteCountByPlaceId.get(place.id) ?? 0) > 0
+                        ? ` · ${noteCountByPlaceId.get(place.id)} 条随手记`
+                        : ''}
                     </span>
                   </span>
                 </button>

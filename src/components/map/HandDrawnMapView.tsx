@@ -1,17 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { TripStorage } from '../../storage/index.ts';
-import type { GeoPoint, HandDrawnMapConfig, Place } from '../../types/index.ts';
+import type { GeoPoint, HandDrawnMapConfig, JournalEntry, Place } from '../../types/index.ts';
 import type { DayRoute } from '../../utils/index.ts';
 import {
   computeContainBox,
   parseMediaIdFromSrc,
   projectPointOnBoundsPercent,
+  separateSecondaryPoints,
   spreadOverlappingPoints,
   unprojectPercentToPoint
 } from '../../utils/index.ts';
 import { IconImage } from '../common/Icons.tsx';
-import { MapPinButton } from './MapPinMarker.tsx';
+import { MapNotePinButton, MapPinButton } from './MapPinMarker.tsx';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -22,9 +23,13 @@ export interface HandDrawnMapViewProps {
   places: readonly Place[];
   routes: readonly DayRoute[];
   orderByPlaceId: ReadonlyMap<string, number>;
+  noteCountByPlaceId?: ReadonlyMap<string, number>;
+  freeformNoteEntries?: readonly JournalEntry[];
   selectedPlaceId: string | null;
+  selectedNoteEntryId?: string | null;
   addPinMode: boolean;
   onSelectPlace: (placeId: string) => void;
+  onSelectNoteEntry?: (entryId: string) => void;
   onMapClick: (coords: GeoPoint) => void;
 }
 
@@ -35,9 +40,13 @@ export function HandDrawnMapView({
   places,
   routes,
   orderByPlaceId,
+  noteCountByPlaceId,
+  freeformNoteEntries = [],
   selectedPlaceId,
+  selectedNoteEntryId = null,
   addPinMode,
   onSelectPlace,
+  onSelectNoteEntry,
   onMapClick
 }: HandDrawnMapViewProps) {
   const outerStageRef = useRef<HTMLDivElement | null>(null);
@@ -173,6 +182,57 @@ export function HandDrawnMapView({
     });
   }, [places, config.bounds, effectiveBox.width, effectiveBox.height]);
 
+  const projectedNoteEntries = useMemo(() => {
+    const visible = freeformNoteEntries
+      .filter((e): e is JournalEntry & { coordinates: GeoPoint } => Boolean(e.coordinates))
+      .map((entry) => ({
+        entry,
+        anchorPct: projectPointOnBoundsPercent(entry.coordinates, config.bounds)
+      }))
+      .filter(
+        ({ anchorPct }) =>
+          anchorPct.leftPct >= -5 &&
+          anchorPct.leftPct <= 105 &&
+          anchorPct.topPct >= -5 &&
+          anchorPct.topPct <= 105
+      );
+
+    const obstacles = projectedPlaces.map(({ pos }) => ({
+      x: (pos.leftPct / 100) * effectiveBox.width,
+      y: (pos.topPct / 100) * effectiveBox.height - 17
+    }));
+
+    const separated = separateSecondaryPoints(
+      visible.map(({ entry, anchorPct }) => ({
+        id: entry.id,
+        x: (anchorPct.leftPct / 100) * effectiveBox.width,
+        y: (anchorPct.topPct / 100) * effectiveBox.height
+      })),
+      obstacles,
+      {
+        minObstacleDistancePx: 46,
+        minPeerDistancePx: 32,
+        boundsWidth: effectiveBox.width,
+        boundsHeight: effectiveBox.height,
+        edgePadding: 20
+      }
+    );
+    const sepById = new Map(separated.map((s) => [s.id, s]));
+
+    return visible.map(({ entry, anchorPct }) => {
+      const s = sepById.get(entry.id)!;
+      return {
+        entry,
+        anchorPct,
+        pos: {
+          leftPct: (s.x / Math.max(1, effectiveBox.width)) * 100,
+          topPct: (s.y / Math.max(1, effectiveBox.height)) * 100
+        },
+        offsetDistance: s.offsetDistance
+      };
+    });
+  }, [freeformNoteEntries, projectedPlaces, config.bounds, effectiveBox.width, effectiveBox.height]);
+
   const projectedRoutePaths = useMemo(
     () =>
       routes.map((route) => {
@@ -282,6 +342,22 @@ export function HandDrawnMapView({
                   opacity="0.72"
                 />
               ))}
+            {projectedNoteEntries
+              .filter((item) => item.offsetDistance > 4)
+              .map(({ entry, anchorPct, pos }) => (
+                <line
+                  key={`hd-note-leader-${entry.id}`}
+                  x1={anchorPct.leftPct}
+                  y1={anchorPct.topPct}
+                  x2={pos.leftPct}
+                  y2={pos.topPct}
+                  stroke="var(--tg-accent-primary)"
+                  strokeWidth="1.1"
+                  strokeDasharray="2 2.5"
+                  vectorEffect="non-scaling-stroke"
+                  opacity="0.52"
+                />
+              ))}
           </svg>
 
           {/* Interactive pins (with HTML/CSS anchor dots so circles never distort on non-square maps) */}
@@ -309,10 +385,22 @@ export function HandDrawnMapView({
                 leftPct={pos.leftPct}
                 topPct={pos.topPct}
                 order={orderByPlaceId.get(place.id)}
+                noteCount={noteCountByPlaceId?.get(place.id) ?? 0}
                 isActive={place.id === selectedPlaceId}
                 showLabel={place.id === selectedPlaceId}
                 labelPlacement={pos.topPct > 84 ? 'top' : 'bottom'}
                 onSelect={onSelectPlace}
+              />
+            ))}
+            {projectedNoteEntries.map(({ entry, pos }) => (
+              <MapNotePinButton
+                key={entry.id}
+                entryId={entry.id}
+                label={entry.adHocPlaceName || entry.title || '自由随笔'}
+                leftPct={pos.leftPct}
+                topPct={pos.topPct}
+                isActive={entry.id === selectedNoteEntryId}
+                onSelect={(id) => onSelectNoteEntry?.(id)}
               />
             ))}
           </div>

@@ -24,6 +24,7 @@ export interface AppShellProps {
   onSelectTab: (tab: AppTab) => void;
   onOpenThemeSwitcher: () => void;
   onOpenImportExportHint: () => void;
+  onOpenQuickNote?: () => void;
   children: ReactNode;
 }
 
@@ -43,7 +44,6 @@ const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
     id: 'journal',
     label: '随手记',
     shortLabel: '随手记',
-    reserved: true,
     icon: (p) => <IconFeather {...p} />
   },
   {
@@ -65,9 +65,16 @@ export function AppShell({
   onSelectTab,
   onOpenThemeSwitcher,
   onOpenImportExportHint,
+  onOpenQuickNote,
   children
 }: AppShellProps) {
   const themePreset = THEME_PRESETS[effectiveThemeId];
+  const journalCount = trip.journal.entries.length;
+  const showQuickNoteFab =
+    Boolean(onOpenQuickNote) &&
+    activeTab !== 'map' &&
+    activeTab !== 'journal' &&
+    activeTab !== 'memory';
 
   return (
     <div className="tg-app" data-testid="tour-guide-shell">
@@ -105,6 +112,9 @@ export function AppShell({
             >
               {item.icon({ size: 19 })}
               <span>{item.label}</span>
+              {item.id === 'journal' && journalCount > 0 && (
+                <span className="tg-sidebar-slot-tag">{journalCount}</span>
+              )}
               {item.reserved && <span className="tg-sidebar-slot-tag">预留</span>}
             </button>
           ))}
@@ -194,6 +204,19 @@ export function AppShell({
         </header>
 
         <main className={`tg-main-content${activeTab === 'map' ? ' tg-main-content-map' : ''}`}>{children}</main>
+
+        {showQuickNoteFab && (
+          <button
+            type="button"
+            className="tg-quick-note-fab"
+            onClick={onOpenQuickNote}
+            aria-label="快速随手记"
+            data-testid="global-quick-note-fab"
+          >
+            <IconFeather size={18} />
+            <span>随手记</span>
+          </button>
+        )}
 
         {/* Mobile bottom navigation bar */}
         <nav className="tg-bottom-nav" aria-label="底部主导航">

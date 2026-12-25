@@ -3,6 +3,7 @@ import {
   IconArrowLeft,
   IconCopy,
   IconEdit,
+  IconFeather,
   IconMapPin,
   IconNavigation,
   IconPlus,
@@ -13,8 +14,17 @@ import { PlaceImagePicker } from '../components/common/PlaceImagePicker.tsx';
 import { DishEditorModal } from '../components/guide/DishEditorModal.tsx';
 import { HighlightEditorModal } from '../components/guide/HighlightEditorModal.tsx';
 import { PlaceEditorModal } from '../components/guide/PlaceEditorModal.tsx';
+import { PlaceJournalSection } from '../components/notes/PlaceJournalSection.tsx';
 import type { TripStorage } from '../storage/index.ts';
-import type { ImageRef, Place, PlaceHighlight, RecommendedDish } from '../types/index.ts';
+import type {
+  GuideDay,
+  ImageRef,
+  JournalEntry,
+  MediaAttachment,
+  Place,
+  PlaceHighlight,
+  RecommendedDish
+} from '../types/index.ts';
 import {
   PLACE_CATEGORY_LABELS,
   buildCopyTextForPlace,
@@ -27,24 +37,38 @@ import {
 export interface StopDetailPageProps {
   tripId: string;
   place: Place;
+  places?: readonly Place[];
+  days?: readonly GuideDay[];
+  journalEntries?: readonly JournalEntry[];
+  journalMedia?: readonly MediaAttachment[];
   storage: TripStorage;
   onBack: () => void;
   onLocateOnMap?: () => void;
+  onOpenNotesPage?: () => void;
   onUpdatePlace: (updated: Place) => Promise<void>;
   onMutatePlace?: (placeId: string, updater: (current: Place) => Place) => Promise<void>;
   onDeleteHighlight?: (placeId: string, highlightId: string) => Promise<void>;
+  onSaveJournalEntry?: (entry: JournalEntry, mediaAttachments: MediaAttachment[]) => Promise<void>;
+  onDeleteJournalEntry?: (entryId: string) => Promise<void>;
   onToast: (message: string) => void;
 }
 
 export function StopDetailPage({
   tripId,
   place,
+  places,
+  days = [],
+  journalEntries = [],
+  journalMedia = [],
   storage,
   onBack,
   onLocateOnMap,
+  onOpenNotesPage,
   onUpdatePlace,
   onMutatePlace,
   onDeleteHighlight,
+  onSaveJournalEntry,
+  onDeleteJournalEntry,
   onToast
 }: StopDetailPageProps) {
   const [editingPlace, setEditingPlace] = useState(false);
@@ -321,6 +345,22 @@ export function StopDetailPage({
             <IconCopy size={16} />
             复制地址与信息
           </button>
+          {onSaveJournalEntry && (
+            <button
+              type="button"
+              className="tg-btn tg-btn-soft"
+              onClick={() => {
+                const section = document.getElementById('place-journal-section');
+                if (section && typeof section.scrollIntoView === 'function') {
+                  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
+              data-testid="detail-jump-journal-btn"
+            >
+              <IconFeather size={16} />
+              此地随手记
+            </button>
+          )}
         </div>
 
         {/* Practical Meta Grid */}
@@ -558,6 +598,22 @@ export function StopDetailPage({
             </div>
           )}
         </section>
+      )}
+
+      {onSaveJournalEntry && onDeleteJournalEntry && (
+        <PlaceJournalSection
+          tripId={tripId}
+          place={place}
+          places={places ?? [place]}
+          days={days}
+          journalEntries={journalEntries}
+          journalMedia={journalMedia}
+          storage={storage}
+          onSaveEntry={onSaveJournalEntry}
+          onDeleteEntry={onDeleteJournalEntry}
+          onOpenNotesPage={onOpenNotesPage}
+          onToast={onToast}
+        />
       )}
 
       {editingPlace && (

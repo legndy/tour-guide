@@ -287,3 +287,92 @@ export function IconFitBounds({ size, className }: IconProps) {
     </svg>
   );
 }
+
+export function IconCamera({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 8h3l2-2.5h6L17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </svg>
+  );
+}
+
+export function IconMic({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0" />
+      <line x1="12" y1="18" x2="12" y2="21" />
+      <line x1="8.5" y1="21" x2="15.5" y2="21" />
+    </svg>
+  );
+}
+
+export function IconSquare({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconPlay({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconPause({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconVolume({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <polygon points="5 9 9 9 14 5 14 19 9 15 5 15 5 9" />
+      <path d="M17.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M20 6a8.5 8.5 0 0 1 0 12" />
+    </svg>
+  );
+}
+
+export function IconChevronLeft({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+  );
+}
+
+export function IconChevronRight({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M9 18l6-6-6-6" />
+    </svg>
+  );
+}
+
+export function IconLink({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.8 5.1" />
+      <path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.3-1.3" />
+    </svg>
+  );
+}
+
+export function IconClock({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15.5 14" />
+    </svg>
+  );
+}
