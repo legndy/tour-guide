@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="圣伯多禄大教堂与广场插图">
+  <rect width="640" height="400" fill="#F5EBDC"/>
+  <rect x="16" y="16" width="608" height="368" fill="#FFFBF2" stroke="#C6B195" stroke-width="2"/>
+  <!-- Dome -->
+  <g stroke="#2B2118" stroke-width="2.5" fill="none">
+    <path d="M250 185 C250 100, 290 78, 320 78 C350 78, 390 100, 390 185" fill="#DFC9AA"/>
+    <rect x="309" y="52" width="22" height="28" fill="#FFFBF2"/>
+    <line x1="320" y1="36" x2="320" y2="52"/>
+    <line x1="312" y1="43" x2="328" y2="43"/>
+    <!-- Facade -->
+    <rect x="150" y="185" width="340" height="92" fill="#F3E6D0"/>
+    <polygon points="274,185 320,154 366,185" fill="#B84A32"/>
+    <!-- Columns -->
+    <line x1="184" y1="185" x2="184" y2="277"/><line x1="218" y1="185" x2="218" y2="277"/>
+    <line x1="252" y1="185" x2="252" y2="277"/><line x1="286" y1="185" x2="286" y2="277"/>
+    <line x1="354" y1="185" x2="354" y2="277"/><line x1="388" y1="185" x2="388" y2="277"/>
+    <line x1="422" y1="185" x2="422" y2="277"/><line x1="456" y1="185" x2="456" y2="277"/>
+    <!-- Central door -->
+    <path d="M304 277 V232 A16 16 0 0 1 336 232 V277 Z" fill="#5C4B3B"/>
+    <!-- Bernini Colonnade & Obelisk -->
+    <path d="M68 332 Q120 278 150 277 M572 332 Q520 278 490 277" stroke="#8C6D4F" stroke-width="5"/>
+    <polygon points="315,342 320,278 325,342" fill="#B84A32"/>
+    <ellipse cx="320" cy="346" rx="190" ry="18" stroke="#C6B195" stroke-width="2"/>
+  </g>
+  <text x="320" y="374" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#5C4B3B">BASILICA DI SAN PIETRO · 圣伯多禄大教堂与贝尔尼尼柱廊</text>
+</svg>

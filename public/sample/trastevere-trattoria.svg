@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="特拉斯提弗列地道罗马小馆插图">
+  <rect width="640" height="400" fill="#F4E7D4"/>
+  <rect x="16" y="16" width="608" height="368" fill="#FFFBF2" stroke="#C6B195" stroke-width="2"/>
+  <!-- Warm tablecloth -->
+  <rect x="44" y="214" width="552" height="142" rx="10" fill="#EFE0C6" stroke="#C6B195" stroke-width="2"/>
+  <!-- Pasta plate -->
+  <circle cx="248" cy="256" r="78" fill="#FFFDF8" stroke="#2B2118" stroke-width="2.5"/>
+  <circle cx="248" cy="256" r="56" fill="#F2D79B" stroke="#C9963B" stroke-width="2"/>
+  <path d="M210 250 Q248 224 286 250 Q248 278 210 256 M218 264 Q248 242 282 264" fill="none" stroke="#8C6D4F" stroke-width="2.5"/>
+  <!-- Cracked black pepper dots -->
+  <g fill="#2B2118">
+    <circle cx="234" cy="246" r="2.2"/><circle cx="252" cy="238" r="2"/><circle cx="264" cy="254" r="2.3"/>
+    <circle cx="240" cy="266" r="2"/><circle cx="258" cy="268" r="2.1"/>
+  </g>
+  <!-- Wine glass -->
+  <g stroke="#2B2118" stroke-width="2.2">
+    <path d="M402 146 H452 L446 202 A20 20 0 0 1 408 202 Z" fill="#FFFBF2"/>
+    <path d="M406 176 H448 L445 200 A18 18 0 0 1 409 200 Z" fill="#B84A32" opacity="0.85"/>
+    <line x1="427" y1="222" x2="427" y2="278"/>
+    <line x1="406" y1="278" x2="448" y2="278"/>
+  </g>
+  <!-- Fried artichoke sketch -->
+  <g transform="translate(492, 232)" stroke="#2B2118" stroke-width="2">
+    <ellipse cx="0" cy="24" rx="34" ry="26" fill="#6F7D4E"/>
+    <path d="M-24 20 L0 -8 L24 20 M-30 28 L-10 4 L10 4 L30 28" fill="#8C9960"/>
+  </g>
+  <text x="320" y="96" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#B84A32">TRATTORIA A TRASTEVERE</text>
+  <text x="320" y="122" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#5C4B3B">Cacio e Pepe 黑胡椒羊奶酪意面 · 犹太风味炸朝鲜蓟 · 罗马红酒</text>
+  <text x="320" y="374" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#847260">DA ENZO AL 29 · VIA DEI VASCELLARI, 29</text>
+</svg>

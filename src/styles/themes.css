@@ -1,0 +1,210 @@
+/*
+ * Tour Guide Multi-Theme Design System Contract
+ * ---------------------------------------------
+ * Shared layout, spacing, radius, and typography scale tokens live on :root.
+ * Destination visual personalities (colors, typography mood, elevation, and map tones)
+ * live under [data-theme="<ThemeId>"], and trip-level overrides are applied inline via
+ * applyTripTheme() without altering layout or interaction rhythm.
+ */
+
+:root {
+  /* Layout & Navigation */
+  --tg-content-max-width: 720px;
+  --tg-nav-height: 60px;
+  --tg-safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Spacing Scale (4px rhythm) */
+  --tg-space-1: 4px;
+  --tg-space-2: 8px;
+  --tg-space-3: 12px;
+  --tg-space-4: 16px;
+  --tg-space-5: 24px;
+  --tg-space-6: 32px;
+  --tg-space-7: 44px;
+  --tg-space-8: 64px;
+
+  /* Radii */
+  --tg-radius-sm: 6px;
+  --tg-radius-md: 12px;
+  --tg-radius-lg: 20px;
+  --tg-radius-pill: 999px;
+
+  /* Typography Scale */
+  --tg-text-xs: 0.75rem;
+  --tg-text-sm: 0.875rem;
+  --tg-text-base: 1rem;
+  --tg-text-lg: 1.125rem;
+  --tg-text-xl: 1.375rem;
+  --tg-text-2xl: 1.75rem;
+  --tg-text-3xl: 2.25rem;
+
+  /* Line Heights */
+  --tg-line-height-tight: 1.25;
+  --tg-line-height-body: 1.65;
+  --tg-line-height-relaxed: 1.85;
+
+  /* Motion */
+  --tg-transition-fast: 160ms ease;
+  --tg-transition-base: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==========================================================================
+   Theme 1: Italy / European Warm Parchment & Terracotta (意式陶土暖纸)
+   ========================================================================== */
+:root,
+[data-theme='italy-terracotta'] {
+  --tg-font-display: 'Georgia', 'Songti SC', 'Noto Serif SC', 'Times New Roman', serif;
+  --tg-font-body: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', system-ui, sans-serif;
+  --tg-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --tg-bg-canvas: #F7F1E5;
+  --tg-bg-surface: #FFFBF2;
+  --tg-bg-elevated: #FFFFFF;
+  --tg-bg-subtle: #EFE6D5;
+
+  --tg-text-primary: #2B2118;
+  --tg-text-secondary: #5C4B3B;
+  --tg-text-muted: #847260;
+  --tg-text-on-accent: #FFFBF2;
+
+  --tg-accent-primary: #B84A32;
+  --tg-accent-secondary: #5B6E47;
+  --tg-accent-soft: #F2DDD3;
+
+  --tg-border-subtle: #E2D5C0;
+  --tg-border-strong: #C6B195;
+
+  --tg-shadow-card: 0 2px 10px rgba(43, 33, 24, 0.06);
+  --tg-shadow-floating: 0 10px 28px rgba(43, 33, 24, 0.14);
+
+  --tg-map-water: #9DB4C0;
+  --tg-map-land: #EFE5D3;
+  --tg-map-road: #D6C5AA;
+  --tg-map-route: #B84A32;
+  --tg-map-pin: #8F3420;
+  --tg-map-pin-active: #5B6E47;
+
+  --tg-status-info: #4D6B82;
+  --tg-status-success: #4F6F46;
+  --tg-status-warning: #B57622;
+}
+
+/* ==========================================================================
+   Theme 2: Japan Washi Paper & Aizome Indigo (日本和纸靛蓝)
+   ========================================================================== */
+[data-theme='japan-washi'] {
+  --tg-font-display: 'Hiragino Mincho ProN', 'Yu Mincho', 'Songti SC', 'Noto Serif SC', serif;
+  --tg-font-body: 'Hiragino Sans', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+  --tg-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --tg-bg-canvas: #F5F4EE;
+  --tg-bg-surface: #FCFBF8;
+  --tg-bg-elevated: #FFFFFF;
+  --tg-bg-subtle: #EAE8DF;
+
+  --tg-text-primary: #1E242B;
+  --tg-text-secondary: #485360;
+  --tg-text-muted: #75808C;
+  --tg-text-on-accent: #FCFBF8;
+
+  --tg-accent-primary: #2C4A6E;
+  --tg-accent-secondary: #B83B2E;
+  --tg-accent-soft: #DCE4EE;
+
+  --tg-border-subtle: #DBD8CC;
+  --tg-border-strong: #B4B0A0;
+
+  --tg-shadow-card: 0 2px 10px rgba(30, 36, 43, 0.05);
+  --tg-shadow-floating: 0 10px 28px rgba(30, 36, 43, 0.13);
+
+  --tg-map-water: #A7BCC7;
+  --tg-map-land: #ECEAE0;
+  --tg-map-road: #CFCCC0;
+  --tg-map-route: #2C4A6E;
+  --tg-map-pin: #B83B2E;
+  --tg-map-pin-active: #1F3652;
+
+  --tg-status-info: #2C4A6E;
+  --tg-status-success: #3E6B53;
+  --tg-status-warning: #A66E24;
+}
+
+/* ==========================================================================
+   Theme 3: Egypt Nile Sand & Lapis Lazuli (埃及沙金青金石)
+   ========================================================================== */
+[data-theme='egypt-lapis'] {
+  --tg-font-display: 'Palatino Linotype', 'Book Antiqua', 'Songti SC', 'Noto Serif SC', serif;
+  --tg-font-body: 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+  --tg-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --tg-bg-canvas: #F4EBDA;
+  --tg-bg-surface: #FBF6EA;
+  --tg-bg-elevated: #FFFDF7;
+  --tg-bg-subtle: #E9DBC1;
+
+  --tg-text-primary: #231E18;
+  --tg-text-secondary: #534738;
+  --tg-text-muted: #7C6E5A;
+  --tg-text-on-accent: #FBF6EA;
+
+  --tg-accent-primary: #1D4B7A;
+  --tg-accent-secondary: #B6842A;
+  --tg-accent-soft: #D9E4EF;
+
+  --tg-border-subtle: #DCCBA9;
+  --tg-border-strong: #BFA575;
+
+  --tg-shadow-card: 0 2px 12px rgba(35, 30, 24, 0.07);
+  --tg-shadow-floating: 0 12px 30px rgba(35, 30, 24, 0.16);
+
+  --tg-map-water: #6E9AA8;
+  --tg-map-land: #EADAC0;
+  --tg-map-road: #D0B992;
+  --tg-map-route: #1D4B7A;
+  --tg-map-pin: #B6842A;
+  --tg-map-pin-active: #14365A;
+
+  --tg-status-info: #1D4B7A;
+  --tg-status-success: #466B54;
+  --tg-status-warning: #B6842A;
+}
+
+/* ==========================================================================
+   Theme 4: Modern Editorial Monograph (极简现代画册)
+   ========================================================================== */
+[data-theme='modern-editorial'] {
+  --tg-font-display: 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+  --tg-font-body: 'Inter', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+  --tg-font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --tg-bg-canvas: #F6F6F4;
+  --tg-bg-surface: #FFFFFF;
+  --tg-bg-elevated: #FFFFFF;
+  --tg-bg-subtle: #ECECE8;
+
+  --tg-text-primary: #141413;
+  --tg-text-secondary: #4A4A46;
+  --tg-text-muted: #787872;
+  --tg-text-on-accent: #FFFFFF;
+
+  --tg-accent-primary: #233D54;
+  --tg-accent-secondary: #C26D2D;
+  --tg-accent-soft: #DFE6EC;
+
+  --tg-border-subtle: #E2E2DC;
+  --tg-border-strong: #BDBDB5;
+
+  --tg-shadow-card: 0 1px 4px rgba(20, 20, 19, 0.06);
+  --tg-shadow-floating: 0 10px 26px rgba(20, 20, 19, 0.12);
+
+  --tg-map-water: #C7D3DC;
+  --tg-map-land: #ECECE8;
+  --tg-map-road: #D6D6D0;
+  --tg-map-route: #233D54;
+  --tg-map-pin: #141413;
+  --tg-map-pin-active: #C26D2D;
+
+  --tg-status-info: #233D54;
+  --tg-status-success: #2F6B4F;
+  --tg-status-warning: #C26D2D;
+}

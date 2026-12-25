@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="米开朗基罗哀悼基督插图">
+  <rect width="640" height="400" fill="#EFE6D5"/>
+  <rect x="16" y="16" width="608" height="368" fill="#FFFBF2" stroke="#C6B195" stroke-width="2"/>
+  <!-- Chapel arch -->
+  <path d="M180 340 V172 A140 130 0 0 1 460 172 V340 Z" fill="#E6DAC5" stroke="#847260" stroke-width="2"/>
+  <!-- Sculptural pyramidal silhouette in Carrara marble tones -->
+  <g stroke="#2B2118" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M222 332 C232 270, 266 226, 294 176 C306 154, 334 154, 344 176 C362 214, 404 268, 418 332 Z" fill="#FBF8F1"/>
+    <!-- Drapery folds -->
+    <path d="M254 330 Q296 276 344 268 M274 330 Q320 296 382 292 M298 192 Q320 220 340 198" fill="none" stroke="#8C7E6D" stroke-width="2"/>
+    <!-- Diagonal sash (where Michelangelo carved his signature) -->
+    <path d="M300 184 L338 228" stroke="#B84A32" stroke-width="3.5"/>
+    <!-- Pedestal -->
+    <rect x="206" y="332" width="228" height="16" rx="3" fill="#C6B195"/>
+  </g>
+  <text x="380" y="218" font-family="sans-serif" font-size="12" fill="#B84A32">← 绶带处留有唯一签名</text>
+  <text x="320" y="372" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#2B2118">PIETÀ · 米开朗基罗《哀悼基督》(1498–1499)</text>
+</svg>

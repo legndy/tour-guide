@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="罗马与梵蒂冈手绘封面">
+  <defs>
+    <linearGradient id="romeSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EFE0C6"/>
+      <stop offset="65%" stop-color="#F7ECDA"/>
+      <stop offset="100%" stop-color="#E7C9AE"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#romeSky)"/>
+  <circle cx="620" cy="112" r="54" fill="#D98B5F" opacity="0.55"/>
+  <!-- Distant cypress hills -->
+  <path d="M0 320 Q180 265 360 300 T800 285 L800 450 L0 450 Z" fill="#C9B496" opacity="0.55"/>
+  <!-- St. Peter's Dome silhouette -->
+  <g transform="translate(275, 92)" stroke="#2B2118" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="125" y1="8" x2="125" y2="34"/>
+    <line x1="115" y1="18" x2="135" y2="18"/>
+    <rect x="112" y="34" width="26" height="30" rx="3" fill="#FFFBF2"/>
+    <path d="M52 146 C52 72, 92 54, 125 54 C158 54, 198 72, 198 146 Z" fill="#D7BFA0"/>
+    <path d="M88 146 C88 86, 108 58, 125 54 M162 146 C162 86, 142 58, 125 54 M125 54 L125 146" fill="none" stroke="#8C6D4F" stroke-width="2"/>
+    <rect x="44" y="146" width="162" height="46" fill="#EFE3CE"/>
+    <line x1="68" y1="146" x2="68" y2="192"/><line x1="96" y1="146" x2="96" y2="192"/>
+    <line x1="125" y1="146" x2="125" y2="192"/><line x1="154" y1="146" x2="154" y2="192"/>
+    <line x1="182" y1="146" x2="182" y2="192"/>
+    <!-- Facade -->
+    <rect x="8" y="192" width="234" height="68" fill="#F8EFE0"/>
+    <polygon points="82,192 125,168 168,192" fill="#B84A32"/>
+  </g>
+  <!-- Umbrella pines -->
+  <g fill="#5B6E47" stroke="#2B2118" stroke-width="2.5">
+    <path d="M108 352 L108 265 M108 265 C76 265, 68 242, 108 235 C148 242, 140 265, 108 265 Z"/>
+    <path d="M685 360 L685 258 M685 258 C646 258, 638 232, 685 224 C732 232, 724 258, 685 258 Z"/>
+  </g>
+  <!-- Tiber River arches -->
+  <rect x="0" y="346" width="800" height="104" fill="#9DB4C0" opacity="0.58"/>
+  <path d="M0 346 H800 V372 H680 A42 36 0 0 0 596 372 H490 A42 36 0 0 0 406 372 H300 A42 36 0 0 0 216 372 H110 A42 36 0 0 0 26 372 H0 Z" fill="#C97E5D" stroke="#2B2118" stroke-width="2.5"/>
+  <!-- Editorial border & caption -->
+  <rect x="18" y="18" width="764" height="414" fill="none" stroke="#847260" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="40" y="56" font-family="Georgia, serif" font-size="22" fill="#2B2118" letter-spacing="3">ROMA &amp; CITTÀ DEL VATICANO</text>
+  <text x="40" y="80" font-family="sans-serif" font-size="13" fill="#5C4B3B">41.9022° N, 12.4539° E · 离线手绘旅行手账封面</text>
+</svg>
