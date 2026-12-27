@@ -26,7 +26,7 @@ export const GUIDE_AGENT_PROMPT = `请帮我生成一份符合 Tour Guide Schema
 export const MEMORY_AGENT_PROMPT = `我会把这次旅行导出的 trip.json（以及 AGENT_DIGEST.md 和现场照片/语音清单）发给你。请你作为旅行手账编辑，帮我整理生成一份符合 Tour Guide Schema v${CURRENT_SCHEMA_VERSION} 规范的事后整理回忆导回包 JSON（文件名为 memory.json）。
 
 整理要求：
-1. 忠于我在 journal.entries 中留下的真实感受、偶遇和时间戳，把零散的现场碎片、景点背景与旅途节奏串联成温润、克制、有画面感的个人游记，不要编造我没有去过的地点或虚假经历。
+1. 忠于我在 journal.entries 中留下的真实感受、偶遇、时间戳与现场 GPS 坐标，把零散的现场碎片、景点背景与旅途节奏串联成温润、克制、有画面感的个人游记；若原定导览日程（guide.days）与现场随手记的时间、地点或突发状况（如暴风雪停运、火车罢工、临时改道）不一致，一律以 journal.entries 的真实记录为准，可将行程变故自然写进回忆，不要硬套原计划或编造未经历的情节。
 2. 顶层必须严格包含：
    - schemaVersion: "${CURRENT_SCHEMA_VERSION}"
    - packageKind: "memory-import"

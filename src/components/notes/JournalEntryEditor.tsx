@@ -22,13 +22,22 @@ import {
   IconClose,
   IconImage,
   IconLink,
-  IconMapPin
+  IconMapPin,
+  IconNavigation
 } from '../common/Icons.tsx';
 import { MediaImage } from '../common/MediaImage.tsx';
 import { AudioPlayer } from './AudioPlayer.tsx';
 import { VoiceRecorderControl } from './VoiceRecorderControl.tsx';
 
 export type JournalAttachMode = 'freeform' | 'place' | 'adhoc';
+
+type GeoLocateStatus = 'idle' | 'locating' | 'acquired' | 'denied' | 'unavailable' | 'timeout' | 'error';
+
+const GPS_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 10000,
+  maximumAge: 60000
+};
 
 export interface JournalEntryEditorProps {
   tripId: string;
@@ -102,6 +111,8 @@ export function JournalEntryEditor({
   const committedRef = useRef(false);
   const disposedRef = useRef(false);
   const cancelGenRef = useRef(0);
+  const geoReqGenRef = useRef(0);
+  const coordsTouchedRef = useRef(Boolean(initialEntry?.coordinates));
 
   const [title, setTitle] = useState(initialEntry?.title ?? '');
   const [text, setText] = useState(initialEntry?.text ?? '');
@@ -126,6 +137,8 @@ export function JournalEntryEditor({
   const [lngStr, setLngStr] = useState<string>(
     initialEntry?.coordinates ? String(initialEntry.coordinates.lng) : ''
   );
+  const [geoStatus, setGeoStatus] = useState<GeoLocateStatus>('idle');
+  const [geoAccuracyM, setGeoAccuracyM] = useState<number | null>(null);
 
   const [mediaList, setMediaList] = useState<MediaAttachment[]>(() => {
     if (!initialEntry) return [];
@@ -167,12 +180,87 @@ export function JournalEntryEditor({
     }
   }, [attachMode, selectedPlace, highlightId]);
 
+  function requestCurrentLocation(options: { silent?: boolean } = {}) {
+    const { silent = false } = options;
+    const geolocation =
+      typeof navigator !== 'undefined' && 'geolocation' in navigator
+        ? navigator.geolocation
+        : undefined;
+
+    if (!geolocation || typeof geolocation.getCurrentPosition !== 'function') {
+      setGeoStatus('unavailable');
+      if (!silent) {
+        onToast?.('当前浏览器不支持自动定位，可手动填写坐标');
+      }
+      return;
+    }
+
+    if (!silent) {
+      coordsTouchedRef.current = false;
+    }
+
+    const myGen = ++geoReqGenRef.current;
+    setGeoStatus('locating');
+
+    geolocation.getCurrentPosition(
+      (position) => {
+        if (disposedRef.current || geoReqGenRef.current !== myGen) return;
+        if (silent && coordsTouchedRef.current) return;
+
+        const { latitude, longitude, accuracy } = position.coords;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+          setGeoStatus('error');
+          return;
+        }
+
+        setLatStr(latitude.toFixed(6));
+        setLngStr(longitude.toFixed(6));
+        setGeoAccuracyM(
+          typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy > 0
+            ? Math.round(accuracy)
+            : null
+        );
+        setGeoStatus('acquired');
+        if (!silent) {
+          onToast?.('已获取当前 GPS 定位');
+        }
+      },
+      (err) => {
+        if (disposedRef.current || geoReqGenRef.current !== myGen) return;
+        const code = err?.code;
+        if (code === 1) {
+          setGeoStatus('denied');
+          if (!silent) {
+            onToast?.('未获得位置权限，请在浏览器中允许定位后重试');
+          }
+        } else if (code === 2) {
+          setGeoStatus('unavailable');
+          if (!silent) {
+            onToast?.('暂时无法获取 GPS 信号，可直接保存或稍后重试');
+          }
+        } else if (code === 3) {
+          setGeoStatus('timeout');
+          if (!silent) {
+            onToast?.('获取 GPS 定位超时，可直接保存或在空旷处重试');
+          }
+        } else {
+          setGeoStatus('error');
+          if (!silent) {
+            onToast?.('获取 GPS 定位失败，可直接保存或手动填写');
+          }
+        }
+      },
+      GPS_OPTIONS
+    );
+  }
+
   // Clean up any uncommitted newly captured/uploaded Blobs if unmounted without saving.
   useEffect(() => {
     disposedRef.current = false;
     const stagedSet = stagedMediaIdsRef.current;
     return () => {
       disposedRef.current = true;
+      geoReqGenRef.current += 1;
       if (committedRef.current) return;
       for (const id of stagedSet) {
         void storage.deleteMedia(id).catch(() => undefined);
@@ -180,6 +268,15 @@ export function JournalEntryEditor({
       stagedSet.clear();
     };
   }, [storage]);
+
+  // For newly created notes, automatically request current GPS by default
+  // (triggers one-time browser permission prompt, then silently tags notes with field coordinates).
+  useEffect(() => {
+    if (isEditing || initialEntry?.coordinates) return;
+    requestCurrentLocation({ silent: true });
+    // Intentionally run once when opening a new note composer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handlePhotoFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -262,8 +359,21 @@ export function JournalEntryEditor({
 
   function handleFillPlaceCoordinates() {
     if (!selectedPlace) return;
+    geoReqGenRef.current += 1;
+    coordsTouchedRef.current = true;
     setLatStr(String(selectedPlace.coordinates.lat));
     setLngStr(String(selectedPlace.coordinates.lng));
+    setGeoAccuracyM(null);
+    setGeoStatus('idle');
+  }
+
+  function handleClearCoordinates() {
+    geoReqGenRef.current += 1;
+    coordsTouchedRef.current = true;
+    setLatStr('');
+    setLngStr('');
+    setGeoAccuracyM(null);
+    setGeoStatus('idle');
   }
 
   function handleCancelClick() {
@@ -601,55 +711,134 @@ export function JournalEntryEditor({
           </div>
         )}
 
-        {/* Optional coordinates for map display */}
-        <details className="tg-note-coords-details" open={Boolean(latStr || lngStr)}>
-          <summary className="tg-meta-note" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <IconMapPin size={12} />
-            可选坐标（填写后会在地图上温柔标注）
-          </summary>
-          <div className="tg-form-row tg-form-row-2" style={{ marginTop: 8 }}>
-            <div className="tg-field">
-              <label className="tg-field-label" htmlFor={`${testId}-lat`}>
-                纬度 lat
-              </label>
-              <input
-                id={`${testId}-lat`}
-                type="text"
-                inputMode="decimal"
-                className="tg-input"
-                placeholder="41.8962"
-                value={latStr}
-                onChange={(e) => setLatStr(e.target.value)}
-                data-testid={`${testId}-lat-input`}
-              />
+        {/* Auto GPS status bar + collapsible manual coordinate editor */}
+        {(() => {
+          const parsedLat = parseCoord(latStr);
+          const parsedLng = parseCoord(lngStr);
+          const hasValidCoords =
+            parsedLat !== null &&
+            parsedLng !== null &&
+            parsedLat >= -90 &&
+            parsedLat <= 90 &&
+            parsedLng >= -180 &&
+            parsedLng <= 180;
+
+          let gpsStatusText = '未记录现场 GPS 坐标';
+          if (geoStatus === 'locating') {
+            gpsStatusText = '正在获取当前 GPS 定位…';
+          } else if (hasValidCoords) {
+            const accHint =
+              geoStatus === 'acquired' && geoAccuracyM !== null ? ` (±${geoAccuracyM}m)` : '';
+            gpsStatusText = `${geoStatus === 'acquired' ? '已自动记录当前 GPS' : '已设置坐标'}：${parsedLat.toFixed(4)}, ${parsedLng.toFixed(4)}${accHint}`;
+          } else if (geoStatus === 'denied') {
+            gpsStatusText = '未开启定位权限（允许浏览器位置权限即可默认记录 GPS）';
+          } else if (geoStatus === 'timeout') {
+            gpsStatusText = 'GPS 信号获取超时（不影响保存，可点右侧重试）';
+          } else if (geoStatus === 'unavailable' || geoStatus === 'error') {
+            gpsStatusText = '暂未获取到 GPS 定位（不影响保存，可手动填写）';
+          }
+
+          return (
+            <div className="tg-note-gps-box" data-testid={`${testId}-gps-box`}>
+              <div className="tg-note-gps-bar">
+                <span className="tg-note-gps-status" data-testid={`${testId}-gps-status`}>
+                  <IconNavigation size={13} />
+                  <span>{gpsStatusText}</span>
+                </span>
+                <div className="tg-note-gps-actions">
+                  <button
+                    type="button"
+                    className="tg-btn tg-btn-sm tg-btn-soft"
+                    disabled={geoStatus === 'locating' || saving}
+                    onClick={() => requestCurrentLocation({ silent: false })}
+                    data-testid={`${testId}-gps-btn`}
+                  >
+                    {geoStatus === 'locating'
+                      ? '定位中…'
+                      : hasValidCoords
+                        ? '重新定位'
+                        : '获取当前 GPS'}
+                  </button>
+                  {(latStr || lngStr) && (
+                    <button
+                      type="button"
+                      className="tg-btn tg-btn-sm tg-btn-ghost"
+                      disabled={saving}
+                      onClick={handleClearCoordinates}
+                      data-testid={`${testId}-gps-clear-btn`}
+                    >
+                      清除
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <details className="tg-note-coords-details">
+                <summary
+                  className="tg-meta-note"
+                  style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  <IconMapPin size={12} />
+                  手动微调坐标或填入景点坐标
+                </summary>
+                <div className="tg-form-row tg-form-row-2" style={{ marginTop: 8 }}>
+                  <div className="tg-field">
+                    <label className="tg-field-label" htmlFor={`${testId}-lat`}>
+                      纬度 lat
+                    </label>
+                    <input
+                      id={`${testId}-lat`}
+                      type="text"
+                      inputMode="decimal"
+                      className="tg-input"
+                      placeholder="41.8962"
+                      value={latStr}
+                      onChange={(e) => {
+                        geoReqGenRef.current += 1;
+                        coordsTouchedRef.current = true;
+                        setGeoAccuracyM(null);
+                        setGeoStatus('idle');
+                        setLatStr(e.target.value);
+                      }}
+                      data-testid={`${testId}-lat-input`}
+                    />
+                  </div>
+                  <div className="tg-field">
+                    <label className="tg-field-label" htmlFor={`${testId}-lng`}>
+                      经度 lng
+                    </label>
+                    <input
+                      id={`${testId}-lng`}
+                      type="text"
+                      inputMode="decimal"
+                      className="tg-input"
+                      placeholder="12.4694"
+                      value={lngStr}
+                      onChange={(e) => {
+                        geoReqGenRef.current += 1;
+                        coordsTouchedRef.current = true;
+                        setGeoAccuracyM(null);
+                        setGeoStatus('idle');
+                        setLngStr(e.target.value);
+                      }}
+                      data-testid={`${testId}-lng-input`}
+                    />
+                  </div>
+                </div>
+                {attachMode === 'place' && selectedPlace && (
+                  <button
+                    type="button"
+                    className="tg-btn tg-btn-sm tg-btn-ghost"
+                    style={{ marginTop: 6 }}
+                    onClick={handleFillPlaceCoordinates}
+                  >
+                    填入「{selectedPlace.name}」的坐标
+                  </button>
+                )}
+              </details>
             </div>
-            <div className="tg-field">
-              <label className="tg-field-label" htmlFor={`${testId}-lng`}>
-                经度 lng
-              </label>
-              <input
-                id={`${testId}-lng`}
-                type="text"
-                inputMode="decimal"
-                className="tg-input"
-                placeholder="12.4694"
-                value={lngStr}
-                onChange={(e) => setLngStr(e.target.value)}
-                data-testid={`${testId}-lng-input`}
-              />
-            </div>
-          </div>
-          {attachMode === 'place' && selectedPlace && (
-            <button
-              type="button"
-              className="tg-btn tg-btn-sm tg-btn-ghost"
-              style={{ marginTop: 6 }}
-              onClick={handleFillPlaceCoordinates}
-            >
-              填入「{selectedPlace.name}」的坐标
-            </button>
-          )}
-        </details>
+          );
+        })()}
       </div>
 
       {/* Mood quick chips */}

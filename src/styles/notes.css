@@ -610,6 +610,51 @@
   gap: 6px;
 }
 
+.tg-note-gps-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--tg-border-subtle);
+}
+
+.tg-note-gps-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tg-note-gps-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--tg-text-xs);
+  color: var(--tg-text-secondary);
+  line-height: 1.45;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.tg-note-gps-status svg {
+  color: var(--tg-accent-primary);
+  flex-shrink: 0;
+}
+
+.tg-note-gps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tg-note-gps-actions .tg-btn-sm {
+  min-height: 34px;
+  padding: 0 10px;
+}
+
 /* Place detail embedded journal section */
 .tg-place-journal-section {
   margin-top: var(--tg-space-5);

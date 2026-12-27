@@ -745,4 +745,141 @@ describe('Field Journal Flows: StopDetail, NotesPage Timeline, Lightbox, Audio &
     expect(deleteSpy).toHaveBeenCalledTimes(1);
     expect((await storage.listMediaByTrip(SAMPLE_ROME_TRIP.meta.id)).length).toBe(0);
   });
+
+  it('auto-captures GPS by default on new notes, supports clear/relocate, and never blocks saving when denied', async () => {
+    const { JournalEntryEditor } = await import('../src/components/notes/index.ts');
+    const origGeolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+
+    try {
+      // 1. Granted geolocation: auto-fills coordinates on mount for a new note
+      const getCurrentPosition = vi.fn((success: PositionCallback) => {
+        success({
+          coords: {
+            latitude: 43.068661,
+            longitude: 141.350755,
+            accuracy: 16,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            speed: null,
+            toJSON: () => ({})
+          },
+          timestamp: Date.now(),
+          toJSON: () => ({})
+        } as GeolocationPosition);
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition },
+        configurable: true
+      });
+
+      const savedEntries: Array<{ coordinates?: { lat: number; lng: number } }> = [];
+      await act(async () => {
+        root.render(
+          <JournalEntryEditor
+            tripId={SAMPLE_ROME_TRIP.meta.id}
+            storage={storage}
+            places={SAMPLE_ROME_TRIP.guide.places}
+            days={SAMPLE_ROME_TRIP.guide.days}
+            onSave={async (entry) => {
+              savedEntries.push(entry);
+            }}
+            testId="gps-auto-editor"
+          />
+        );
+      });
+      await flushAsync(4);
+
+      expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('[data-testid="gps-auto-editor-gps-status"]')?.textContent).toContain(
+        '43.0687, 141.3508'
+      );
+
+      setInputValue(
+        container.querySelector('[data-testid="gps-auto-editor-text"]') as HTMLTextAreaElement,
+        '札幌站暴风雪停运，临时改去吃汤咖喱'
+      );
+      await act(async () => {
+        (container.querySelector('[data-testid="gps-auto-editor-submit-btn"]') as HTMLButtonElement).click();
+      });
+      await flushAsync(4);
+
+      expect(savedEntries).toHaveLength(1);
+      expect(savedEntries[0].coordinates).toEqual({ lat: 43.068661, lng: 141.350755 });
+
+      // Clear removes coordinates cleanly
+      await act(async () => {
+        (container.querySelector('[data-testid="gps-auto-editor-gps-clear-btn"]') as HTMLButtonElement).click();
+      });
+      expect(container.querySelector('[data-testid="gps-auto-editor-gps-status"]')?.textContent).toContain(
+        '未记录现场 GPS 坐标'
+      );
+
+      // Manual relocate button triggers geolocation again
+      await act(async () => {
+        (container.querySelector('[data-testid="gps-auto-editor-gps-btn"]') as HTMLButtonElement).click();
+      });
+      expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('[data-testid="gps-auto-editor-gps-status"]')?.textContent).toContain(
+        '43.0687, 141.3508'
+      );
+
+      // 2. Denied geolocation: shows gentle hint and still saves without error
+      const deniedGeo = vi.fn((_success: PositionCallback, error?: PositionErrorCallback | null) => {
+        error?.({
+          code: 1,
+          message: 'User denied Geolocation',
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3
+        });
+      });
+      Object.defineProperty(navigator, 'geolocation', {
+        value: { getCurrentPosition: deniedGeo },
+        configurable: true
+      });
+
+      const savedWithoutGps: Array<{ coordinates?: { lat: number; lng: number } }> = [];
+      await act(async () => {
+        root.unmount();
+      });
+      root = createRoot(container);
+      await act(async () => {
+        root.render(
+          <JournalEntryEditor
+            tripId={SAMPLE_ROME_TRIP.meta.id}
+            storage={storage}
+            places={SAMPLE_ROME_TRIP.guide.places}
+            days={SAMPLE_ROME_TRIP.guide.days}
+            onSave={async (entry) => {
+              savedWithoutGps.push(entry);
+            }}
+            testId="gps-denied-editor"
+          />
+        );
+      });
+      await flushAsync(4);
+
+      expect(container.querySelector('[data-testid="gps-denied-editor-gps-status"]')?.textContent).toContain(
+        '未开启定位权限'
+      );
+      setInputValue(
+        container.querySelector('[data-testid="gps-denied-editor-text"]') as HTMLTextAreaElement,
+        '佛罗伦萨火车罢工，在车站咖啡馆写随笔'
+      );
+      await act(async () => {
+        (container.querySelector('[data-testid="gps-denied-editor-submit-btn"]') as HTMLButtonElement).click();
+      });
+      await flushAsync(4);
+
+      expect(savedWithoutGps).toHaveLength(1);
+      expect(savedWithoutGps[0].coordinates).toBeUndefined();
+    } finally {
+      if (origGeolocation) {
+        Object.defineProperty(navigator, 'geolocation', origGeolocation);
+      } else {
+        delete (navigator as { geolocation?: unknown }).geolocation;
+      }
+    }
+  });
 });
