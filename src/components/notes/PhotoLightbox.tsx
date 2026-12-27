@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import type { TripStorage } from '../../storage/index.ts';
 import type { MediaAttachment } from '../../types/index.ts';
-import { formatByteSize, formatJournalTimestamp, toMediaSrc } from '../../utils/index.ts';
+import {
+  formatByteSize,
+  formatJournalTimestamp,
+  toMediaSrc,
+  useOverlayHistoryBack
+} from '../../utils/index.ts';
 import { IconChevronLeft, IconChevronRight, IconClose } from '../common/Icons.tsx';
 import { MediaImage } from '../common/MediaImage.tsx';
 
@@ -24,6 +29,8 @@ export function PhotoLightbox({
   onChangeIndex,
   onClose
 }: PhotoLightboxProps) {
+  useOverlayHistoryBack(onClose);
+
   const count = photos.length;
   const safeIndex = count > 0 ? Math.min(Math.max(activeIndex, 0), count - 1) : 0;
   const current = photos[safeIndex];

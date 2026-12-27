@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { useOverlayHistoryBack } from '../../utils/index.ts';
 import { IconClose } from './Icons.tsx';
 
 export interface ModalProps {
@@ -11,6 +12,8 @@ export interface ModalProps {
 
 /** Accessible lightweight modal dialog (bottom sheet on mobile, centered card on desktop). */
 export function Modal({ title, onClose, children, testId }: ModalProps) {
+  useOverlayHistoryBack(onClose);
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {

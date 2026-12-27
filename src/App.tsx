@@ -36,9 +36,31 @@ import {
   deleteUnreferencedMedia,
   nowIsoString,
   pruneUnreferencedJournalMedia,
+  pushHistoryNav,
+  replaceHistoryNav,
   resolveEffectiveTheme,
-  resolveMemoryTheme
+  resolveMemoryTheme,
+  stepHistoryBack,
+  subscribeAppHistoryPop
 } from './utils/index.ts';
+
+const VALID_APP_TABS: ReadonlySet<AppTab> = new Set([
+  'guide',
+  'logistics',
+  'map',
+  'journal',
+  'memory',
+  'trips'
+]);
+
+function isValidAppTab(value: string): value is AppTab {
+  return VALID_APP_TABS.has(value as AppTab);
+}
+
+interface AppNavEntry {
+  tab: AppTab;
+  placeId: string | null;
+}
 
 const DEFAULT_ACTIVE_TRIP_KEY = 'tg-active-trip-id';
 
@@ -109,6 +131,9 @@ export function App({
   const toastTimerRef = useRef<number | null>(null);
   const tripsRef = useRef<TripArchive[]>([]);
   const activeTripIdRef = useRef<string | null>(null);
+  const activeTabRef = useRef<AppTab>('guide');
+  const selectedPlaceIdRef = useRef<string | null>(null);
+  const navStackRef = useRef<AppNavEntry[]>([{ tab: 'guide', placeId: null }]);
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -118,6 +143,104 @@ export function App({
   useEffect(() => {
     activeTripIdRef.current = activeTripId;
   }, [activeTripId]);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    selectedPlaceIdRef.current = selectedPlaceId;
+  }, [selectedPlaceId]);
+
+  const navigatePush = useCallback((tab: AppTab, placeId: string | null) => {
+    const prev = navStackRef.current;
+    const top = prev[prev.length - 1];
+    if (top && top.tab === tab && top.placeId === placeId) {
+      return;
+    }
+    const nextEntry: AppNavEntry = { tab, placeId };
+    navStackRef.current = [...prev, nextEntry];
+    activeTabRef.current = tab;
+    selectedPlaceIdRef.current = placeId;
+    setActiveTab(tab);
+    setSelectedPlaceId(placeId);
+    pushHistoryNav(nextEntry, navStackRef.current.length - 1);
+  }, []);
+
+  const navigateReplace = useCallback(
+    (tab: AppTab, placeId: string | null, options?: { resetStack?: boolean }) => {
+      const nextEntry: AppNavEntry = { tab, placeId };
+      if (options?.resetStack || navStackRef.current.length === 0) {
+        navStackRef.current = [nextEntry];
+      } else {
+        const nextStack = navStackRef.current.slice();
+        nextStack[nextStack.length - 1] = nextEntry;
+        navStackRef.current = nextStack;
+      }
+      activeTabRef.current = tab;
+      selectedPlaceIdRef.current = placeId;
+      setActiveTab(tab);
+      setSelectedPlaceId(placeId);
+      replaceHistoryNav(nextEntry, navStackRef.current.length - 1);
+    },
+    []
+  );
+
+  const navigateBack = useCallback(() => {
+    const stack = navStackRef.current;
+    if (stack.length > 1) {
+      const nextStack = stack.slice(0, -1);
+      const target = nextStack[nextStack.length - 1];
+      navStackRef.current = nextStack;
+      activeTabRef.current = target.tab;
+      selectedPlaceIdRef.current = target.placeId;
+      setActiveTab(target.tab);
+      setSelectedPlaceId(target.placeId);
+      stepHistoryBack(1);
+      return;
+    }
+    if (selectedPlaceIdRef.current !== null) {
+      navigateReplace(activeTabRef.current, null, { resetStack: true });
+    }
+  }, [navigateReplace]);
+
+  useEffect(() => {
+    return subscribeAppHistoryPop((nav, depth) => {
+      const nextTab: AppTab = isValidAppTab(nav.tab) ? nav.tab : 'guide';
+      const currentTrip =
+        tripsRef.current.find((t) => t.meta.id === activeTripIdRef.current) ??
+        tripsRef.current[0] ??
+        null;
+      const validPlaceId =
+        nav.placeId && currentTrip?.guide.places.some((p) => p.id === nav.placeId)
+          ? nav.placeId
+          : null;
+      const nextEntry: AppNavEntry = { tab: nextTab, placeId: validPlaceId };
+
+      if (depth < navStackRef.current.length - 1) {
+        const truncated = navStackRef.current.slice(0, depth + 1);
+        truncated[truncated.length - 1] = nextEntry;
+        navStackRef.current = truncated;
+      } else {
+        const padded = navStackRef.current.slice();
+        while (padded.length < depth) {
+          padded.push({ tab: 'guide', placeId: null });
+        }
+        padded[depth] = nextEntry;
+        navStackRef.current = padded;
+      }
+
+      if (
+        activeTabRef.current !== nextEntry.tab ||
+        selectedPlaceIdRef.current !== nextEntry.placeId
+      ) {
+        activeTabRef.current = nextEntry.tab;
+        selectedPlaceIdRef.current = nextEntry.placeId;
+        setActiveTab(nextEntry.tab);
+        setSelectedPlaceId(nextEntry.placeId);
+      }
+    });
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -158,6 +281,14 @@ export function App({
         setTrips(loadedTrips);
         setActiveTripId(preferred?.meta.id ?? null);
         setSelectedDayNumber(preferred?.guide.days[0]?.dayNumber ?? 1);
+
+        // Seed initial history entry so Android gesture back stays inside the app.
+        const initialEntry: AppNavEntry = { tab: 'guide', placeId: null };
+        navStackRef.current = [initialEntry];
+        activeTabRef.current = 'guide';
+        selectedPlaceIdRef.current = null;
+        replaceHistoryNav(initialEntry, 0);
+
         setStatus('ready');
         // Best-effort request for persistent storage so browsers avoid evicting IndexedDB.
         void requestPersistentStorage();
@@ -256,18 +387,20 @@ export function App({
     [enqueuePersist, storage]
   );
 
-  const handleSelectTrip = useCallback((tripId: string) => {
-    const target = tripsRef.current.find((t) => t.meta.id === tripId);
-    activeTripIdRef.current = tripId;
-    setActiveTripId(tripId);
-    setActiveCityId(null);
-    setSelectedPlaceId(null);
-    setSelectedDayNumber(target?.guide.days[0]?.dayNumber ?? 1);
-    setActiveTab('guide');
-    if (target) {
-      showToast(`已切换至「${target.meta.title}」`);
-    }
-  }, [showToast]);
+  const handleSelectTrip = useCallback(
+    (tripId: string) => {
+      const target = tripsRef.current.find((t) => t.meta.id === tripId);
+      activeTripIdRef.current = tripId;
+      setActiveTripId(tripId);
+      setActiveCityId(null);
+      setSelectedDayNumber(target?.guide.days[0]?.dayNumber ?? 1);
+      navigateReplace('guide', null, { resetStack: true });
+      if (target) {
+        showToast(`已切换至「${target.meta.title}」`);
+      }
+    },
+    [navigateReplace, showToast]
+  );
 
   const handleCreateTrip = useCallback(
     async (newTrip: TripArchive) => {
@@ -279,13 +412,12 @@ export function App({
         setTrips(updatedList);
         setActiveTripId(saved.meta.id);
         setActiveCityId(null);
-        setSelectedPlaceId(null);
         setSelectedDayNumber(saved.guide.days[0]?.dayNumber ?? 1);
-        setActiveTab('guide');
+        navigateReplace('guide', null, { resetStack: true });
         showToast(`已创建新行程「${saved.meta.title}」`);
       });
     },
-    [enqueuePersist, storage, showToast]
+    [enqueuePersist, storage, navigateReplace, showToast]
   );
 
   const handleDeleteTrip = useCallback(
@@ -305,8 +437,8 @@ export function App({
             activeTripIdRef.current = nextActive?.meta.id ?? null;
             setActiveTripId(nextActive?.meta.id ?? null);
             setActiveCityId(null);
-            setSelectedPlaceId(null);
             setSelectedDayNumber(nextActive?.guide.days[0]?.dayNumber ?? 1);
+            navigateReplace(activeTabRef.current, null, { resetStack: true });
           }
           showToast('已删除行程及关联媒体');
         });
@@ -314,7 +446,7 @@ export function App({
         showToast(`删除行程失败：${err instanceof Error ? err.message : '请稍后重试'}`);
       }
     },
-    [enqueuePersist, storage, showToast]
+    [enqueuePersist, storage, navigateReplace, showToast]
   );
 
   const handleChangeTripTheme = useCallback(
@@ -654,14 +786,16 @@ export function App({
     [persistTripUpdate, showToast]
   );
 
-  const handleLocatePlaceOnMap = useCallback((placeId: string) => {
-    setSelectedPlaceId(null);
-    setMapFocusPlaceId(placeId);
-    setActiveTab('map');
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, []);
+  const handleLocatePlaceOnMap = useCallback(
+    (placeId: string) => {
+      setMapFocusPlaceId(placeId);
+      navigatePush('map', null);
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [navigatePush]
+  );
 
   const handleSaveJournalEntry = useCallback(
     async (entry: JournalEntry, mediaAttachments: MediaAttachment[]) => {
@@ -706,32 +840,38 @@ export function App({
     [persistTripUpdate, showToast]
   );
 
-  const handleOpenPlaceFromMap = useCallback((placeId: string) => {
-    setActiveTab('guide');
-    setSelectedPlaceId(placeId);
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, []);
+  const handleOpenPlaceFromMap = useCallback(
+    (placeId: string) => {
+      navigatePush('guide', placeId);
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [navigatePush]
+  );
 
-  const handleOpenPlaceJournalFromMap = useCallback((placeId: string) => {
-    setActiveTab('guide');
-    setSelectedPlaceId(placeId);
-    if (typeof window !== 'undefined') {
-      window.setTimeout(() => {
-        const el = document.getElementById('place-journal-section');
-        if (el && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 80);
-    }
-  }, []);
+  const handleOpenPlaceJournalFromMap = useCallback(
+    (placeId: string) => {
+      navigatePush('guide', placeId);
+      if (typeof window !== 'undefined') {
+        window.setTimeout(() => {
+          const el = document.getElementById('place-journal-section');
+          if (el && typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 80);
+      }
+    },
+    [navigatePush]
+  );
 
-  const handleOpenNoteFromMap = useCallback((entryId: string) => {
-    setSelectedPlaceId(null);
-    setFocusNoteEntryId(entryId);
-    setActiveTab('journal');
-  }, []);
+  const handleOpenNoteFromMap = useCallback(
+    (entryId: string) => {
+      setFocusNoteEntryId(entryId);
+      navigatePush('journal', null);
+    },
+    [navigatePush]
+  );
 
   const handleOpenTransferModal = useCallback(
     (initialView: TransferModalInitialView = 'main') => {
@@ -765,14 +905,13 @@ export function App({
         setTrips(refreshed);
         setActiveTripId(importedTrip.meta.id);
         setActiveCityId(null);
-        setSelectedPlaceId(null);
         setSelectedDayNumber(importedTrip.guide.days[0]?.dayNumber ?? 1);
-        setActiveTab('guide');
         setShowImportExportModal(false);
+        navigateReplace('guide', null, { resetStack: true });
         showToast(message);
       });
     },
-    [enqueuePersist, storage, showToast]
+    [enqueuePersist, storage, navigateReplace, showToast]
   );
 
   const handleMemoryMerged = useCallback(
@@ -783,20 +922,43 @@ export function App({
         activeTripIdRef.current = updatedTrip.meta.id;
         setTrips(refreshed);
         setActiveTripId(updatedTrip.meta.id);
-        setActiveTab('memory');
         setShowImportExportModal(false);
+        navigateReplace('memory', null, { resetStack: true });
         showToast(message);
       });
     },
-    [enqueuePersist, storage, showToast]
+    [enqueuePersist, storage, navigateReplace, showToast]
   );
 
-  const handleSelectTab = useCallback((tab: AppTab) => {
-    setActiveTab(tab);
-    if (tab !== 'guide') {
-      setSelectedPlaceId(null);
-    }
-  }, []);
+  const handleSelectTab = useCallback(
+    (tab: AppTab) => {
+      if (tab === 'trips') {
+        if (activeTabRef.current !== 'trips') {
+          navigatePush('trips', null);
+        }
+        return;
+      }
+      if (
+        tab === activeTabRef.current &&
+        tab === 'guide' &&
+        selectedPlaceIdRef.current !== null
+      ) {
+        const stack = navStackRef.current;
+        const prev = stack.length > 1 ? stack[stack.length - 2] : null;
+        if (prev && prev.tab === 'guide' && prev.placeId === null) {
+          navigateBack();
+        } else {
+          navigateReplace('guide', null);
+        }
+        return;
+      }
+      if (tab === activeTabRef.current && selectedPlaceIdRef.current === null) {
+        return;
+      }
+      navigateReplace(tab, null);
+    },
+    [navigatePush, navigateReplace, navigateBack]
+  );
 
   if (status === 'loading') {
     return (
@@ -831,7 +993,7 @@ export function App({
         activeCityLabel={effectiveTheme.cityName}
         activeTab={activeTab}
         showBackButton={Boolean(selectedPlace)}
-        onBack={() => setSelectedPlaceId(null)}
+        onBack={navigateBack}
         onSelectTab={handleSelectTab}
         onOpenThemeSwitcher={() => setShowThemeModal(true)}
         onOpenImportExportHint={() => handleOpenTransferModal('main')}
@@ -846,7 +1008,7 @@ export function App({
             journalEntries={activeTrip.journal.entries}
             journalMedia={activeTrip.journal.media}
             storage={storage}
-            onBack={() => setSelectedPlaceId(null)}
+            onBack={navigateBack}
             onLocateOnMap={() => handleLocatePlaceOnMap(selectedPlace.id)}
             onOpenNotesPage={() => handleSelectTab('journal')}
             onUpdatePlace={handleUpdatePlace}
@@ -868,7 +1030,7 @@ export function App({
             onSelectCity={setActiveCityId}
             onSelectDay={setSelectedDayNumber}
             onOpenPlace={(placeId) => {
-              setSelectedPlaceId(placeId);
+              navigatePush('guide', placeId);
               if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
                 window.scrollTo({ top: 0, behavior: 'auto' });
               }

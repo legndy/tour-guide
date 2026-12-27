@@ -6,3 +6,4 @@ export * from './labels.ts';
 export * from './kml.ts';
 export * from './mapGeometry.ts';
 export * from './tripSort.ts';
+export * from './historyBack.ts';

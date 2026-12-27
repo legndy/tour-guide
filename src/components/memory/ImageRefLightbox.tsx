@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { TripStorage } from '../../storage/index.ts';
 import type { ImageRef } from '../../types/index.ts';
+import { useOverlayHistoryBack } from '../../utils/index.ts';
 import { IconChevronLeft, IconChevronRight, IconClose } from '../common/Icons.tsx';
 import { MediaImage } from '../common/MediaImage.tsx';
 
@@ -29,6 +30,8 @@ export function ImageRefLightbox({
   onChangeIndex,
   onClose
 }: ImageRefLightboxProps) {
+  useOverlayHistoryBack(onClose);
+
   const count = slides.length;
   const safeIndex = count > 0 ? Math.min(Math.max(activeIndex, 0), count - 1) : 0;
   const current = slides[safeIndex];
