@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const pwaId = process.env.VITE_PWA_ID?.trim();
+
 export default defineConfig({
   base: './',
   plugins: [
@@ -10,7 +12,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeManifestIcons: false,
       manifest: {
-        id: './',
+        ...(pwaId ? { id: pwaId } : {}),
         name: 'Tour Guide · 个人旅行手账导览',
         short_name: 'Tour Guide',
         description: '离线优先的个人定制旅行导览、现场随手记录与回忆画册工具',
@@ -33,6 +35,18 @@ export default defineConfig({
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any'
+          },
+          {
+            src: 'icons/icon-maskable-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable'
+          },
+          {
+            src: 'icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       },
