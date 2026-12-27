@@ -193,9 +193,9 @@ describe('Memory Reading Mode & Transfer Hub UI Flows', () => {
     });
     await waitForSelector(container, '[data-testid="import-export-modal"]');
 
-    // Reserved cloud sync adapter status slot present without fake login
+    // Cloud sync adapter status slot present and wired to Google Drive manual sync
     const syncSlot = container.querySelector('[data-testid="cloud-sync-slot"]');
-    expect(syncSlot?.textContent).toContain('local-only');
+    expect(syncSlot?.textContent).toContain('google-drive');
     expect(syncSlot?.textContent).toContain('SyncAdapter');
 
     // Open spec guide tab & copy prompt

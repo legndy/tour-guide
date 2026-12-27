@@ -376,3 +376,30 @@ export function IconClock({ size, className }: IconProps) {
     </svg>
   );
 }
+
+export function IconCloud({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M17.5 19H7a4.5 4.5 0 0 1-.8-8.92A6 6 0 0 1 17.7 8.4a4.1 4.1 0 0 1-.2 10.6z" />
+    </svg>
+  );
+}
+
+export function IconRefresh({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+      <polyline points="21 3 21 9 15 9" />
+    </svg>
+  );
+}
+
+export function IconAlertTriangle({ size, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

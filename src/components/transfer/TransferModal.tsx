@@ -20,17 +20,18 @@ import { formatByteSize } from '../../utils/index.ts';
 import {
   IconArrowLeft,
   IconCheck,
+  IconCloud,
   IconCopy,
   IconDownload,
-  IconPackage,
   IconSparkles,
   IconUpload
 } from '../common/Icons.tsx';
 import { Modal } from '../common/Modal.tsx';
 import { AgentSpecPanel } from './AgentSpecPanel.tsx';
 import type { AgentSpecTab } from './AgentSpecPanel.tsx';
+import { CloudSyncPanel } from './CloudSyncPanel.tsx';
 
-export type TransferModalInitialView = 'main' | 'spec-guide' | 'spec-memory';
+export type TransferModalInitialView = 'main' | 'spec-guide' | 'spec-memory' | 'sync';
 
 export interface TransferModalProps {
   activeTrip: TripArchive;
@@ -40,6 +41,7 @@ export interface TransferModalProps {
   initialView?: TransferModalInitialView;
   onTripImported: (trip: TripArchive, message: string) => Promise<void>;
   onMemoryMerged: (trip: TripArchive, message: string) => Promise<void>;
+  onTripsSynced?: () => Promise<void>;
   onOpenMemoryTab?: () => void;
   onToast: (message: string) => void;
   onClose: () => void;
@@ -62,12 +64,13 @@ export function TransferModal({
   initialView = 'main',
   onTripImported,
   onMemoryMerged,
+  onTripsSynced,
   onOpenMemoryTab,
   onToast,
   onClose
 }: TransferModalProps) {
-  const [view, setView] = useState<'main' | 'spec'>(
-    initialView === 'main' ? 'main' : 'spec'
+  const [view, setView] = useState<'main' | 'spec' | 'sync'>(
+    initialView === 'sync' ? 'sync' : initialView === 'main' ? 'main' : 'spec'
   );
   const [specTab, setSpecTab] = useState<AgentSpecTab>(
     initialView === 'spec-memory' ? 'memory' : 'guide'
@@ -232,7 +235,13 @@ export function TransferModal({
 
   return (
     <Modal
-      title={view === 'spec' ? '复制给 Agent 的生成规范' : '旅行包导入与导出'}
+      title={
+        view === 'spec'
+          ? '复制给 Agent 的生成规范'
+          : view === 'sync'
+            ? 'Google Drive 云同步'
+            : '旅行包导入与导出'
+      }
       onClose={onClose}
       testId="import-export-modal"
     >
@@ -257,6 +266,40 @@ export function TransferModal({
         </div>
       ) : (
         <div className="tg-transfer-stack">
+          <div className="tg-spec-tabs" role="tablist" aria-label="导入导出与云同步切换">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'main'}
+              className="tg-spec-tab-btn"
+              onClick={() => setView('main')}
+              data-testid="transfer-tab-local"
+            >
+              本地导入导出
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'sync'}
+              className="tg-spec-tab-btn"
+              onClick={() => setView('sync')}
+              data-testid="transfer-tab-sync"
+            >
+              Google Drive 云同步
+            </button>
+          </div>
+
+          {view === 'sync' ? (
+            <CloudSyncPanel
+              trips={trips}
+              syncAdapter={syncAdapter}
+              onTripsSynced={async () => {
+                await onTripsSynced?.();
+              }}
+              onToast={onToast}
+            />
+          ) : (
+            <>
           {/* Hidden file pickers */}
           <input
             ref={importInputRef}
@@ -458,20 +501,27 @@ export function TransferModal({
             </div>
           </section>
 
-          {/* Reserved Cloud Sync Adapter Status Slot */}
-          <section className="tg-sync-slot" aria-label="云端同步接口状态位" data-testid="cloud-sync-slot">
+          {/* Cloud Sync Adapter Status Slot */}
+          <button
+            type="button"
+            className="tg-sync-slot tg-sync-slot-btn"
+            onClick={() => setView('sync')}
+            aria-label="打开 Google Drive 云同步面板"
+            data-testid="cloud-sync-slot"
+          >
             <div className="tg-sync-slot-head">
               <h4 className="tg-sync-slot-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <IconPackage size={13} />
-                <span>同步状态：{syncAdapter.displayName}</span>
+                <IconCloud size={14} />
+                <span>云同步：{syncAdapter.displayName}</span>
               </h4>
-              <span className="tg-badge tg-badge-mono">预留接口 · {syncAdapter.provider}</span>
+              <span className="tg-badge tg-badge-mono">{syncAdapter.provider}</span>
             </div>
             <p className="tg-sync-slot-desc">
-              当前版本为纯本地离线存储（无云端账号登录、无后端上传）。代码已通过{' '}
-              <code>src/storage/sync.ts</code> 的 <code>SyncAdapter</code> 抽象接口预留网盘 / NAS（WebDAV）扩展位。
+              基于 <code>SyncAdapter</code> 接口的纯前端直连手动同步：点击进入管理 Google Drive 备份、版本差异对比与多端恢复。
             </p>
-          </section>
+          </button>
+            </>
+          )}
         </div>
       )}
     </Modal>

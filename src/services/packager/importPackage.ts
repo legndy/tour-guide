@@ -396,6 +396,8 @@ export interface ImportGuideOrBackupOptions {
   mode: ImportConflictMode;
   /** Optional target trip ID to overwrite when mode === 'overwrite' (defaults to package's own `meta.id`). */
   targetTripId?: string;
+  /** When true and importing a `trip-export`, preserve the package's original `meta.updatedAt` (used by cloud sync pull). */
+  preserveUpdatedAt?: boolean;
 }
 
 /**
@@ -451,7 +453,10 @@ export async function importGuideOrBackupPackage(
     baseTrip.meta.id = nextId;
   }
 
-  baseTrip.meta.updatedAt = nowIso;
+  const originalUpdatedAt =
+    parsed.kind === 'trip-export' ? parsed.document.trip.meta.updatedAt : undefined;
+  baseTrip.meta.updatedAt =
+    options.preserveUpdatedAt && originalUpdatedAt ? originalUpdatedAt : nowIso;
 
   // Remap any media IDs that collide with a DIFFERENT trip in IndexedDB.
   const mediaIdRemap = new Map<string, string>();

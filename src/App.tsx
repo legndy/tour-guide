@@ -15,7 +15,8 @@ import { MemoryPage } from './pages/MemoryPage.tsx';
 import { NotesPage } from './pages/NotesPage.tsx';
 import { StopDetailPage } from './pages/StopDetailPage.tsx';
 import { TripListPage } from './pages/TripListPage.tsx';
-import { createDefaultSyncAdapter, createTripStorage } from './storage/index.ts';
+import { createGoogleDriveSyncAdapter } from './services/sync/index.ts';
+import { createTripStorage, requestPersistentStorage } from './storage/index.ts';
 import type { SyncAdapter, TripStorage } from './storage/index.ts';
 import { THEME_PRESETS, applyTripTheme } from './theme/index.ts';
 import type {
@@ -85,8 +86,8 @@ export function App({
   );
   const ownsStorage = externalStorage === undefined;
   const syncAdapter = useMemo(
-    () => externalSyncAdapter ?? createDefaultSyncAdapter(),
-    [externalSyncAdapter]
+    () => externalSyncAdapter ?? createGoogleDriveSyncAdapter(storage),
+    [externalSyncAdapter, storage]
   );
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -158,6 +159,8 @@ export function App({
         setActiveTripId(preferred?.meta.id ?? null);
         setSelectedDayNumber(preferred?.guide.days[0]?.dayNumber ?? 1);
         setStatus('ready');
+        // Best-effort request for persistent storage so browsers avoid evicting IndexedDB.
+        void requestPersistentStorage();
       } catch (err) {
         if (cancelled) return;
         setErrorMessage(err instanceof Error ? err.message : String(err));
@@ -738,6 +741,21 @@ export function App({
     []
   );
 
+  const handleRefreshTripsFromStorage = useCallback(async () => {
+    await enqueuePersist(async () => {
+      const refreshed = await storage.listTrips();
+      tripsRef.current = refreshed;
+      setTrips(refreshed);
+      const currentId = activeTripIdRef.current;
+      if (!currentId || !refreshed.some((t) => t.meta.id === currentId)) {
+        const nextActive = refreshed[0] ?? null;
+        activeTripIdRef.current = nextActive?.meta.id ?? null;
+        setActiveTripId(nextActive?.meta.id ?? null);
+        setSelectedDayNumber(nextActive?.guide.days[0]?.dayNumber ?? 1);
+      }
+    });
+  }, [enqueuePersist, storage]);
+
   const handleTripImported = useCallback(
     async (importedTrip: TripArchive, message: string) => {
       await enqueuePersist(async () => {
@@ -887,6 +905,7 @@ export function App({
             onDeleteTrip={handleDeleteTrip}
             onChangeTripTheme={handleChangeTripTheme}
             onOpenImportExportHint={() => handleOpenTransferModal('main')}
+            onOpenCloudSync={() => handleOpenTransferModal('sync')}
           />
         )}
 
@@ -987,6 +1006,7 @@ export function App({
           initialView={transferInitialView}
           onTripImported={handleTripImported}
           onMemoryMerged={handleMemoryMerged}
+          onTripsSynced={handleRefreshTripsFromStorage}
           onOpenMemoryTab={() => handleSelectTab('memory')}
           onToast={showToast}
           onClose={() => setShowImportExportModal(false)}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   IconCheck,
+  IconCloud,
   IconPackage,
   IconPlus,
   IconTrash
@@ -28,6 +29,7 @@ export interface TripListPageProps {
   onDeleteTrip: (tripId: string) => Promise<void>;
   onChangeTripTheme: (themeId: ThemeId) => Promise<void>;
   onOpenImportExportHint: () => void;
+  onOpenCloudSync?: () => void;
 }
 
 export function TripListPage({
@@ -39,7 +41,8 @@ export function TripListPage({
   onCreateTrip,
   onDeleteTrip,
   onChangeTripTheme,
-  onOpenImportExportHint
+  onOpenImportExportHint,
+  onOpenCloudSync
 }: TripListPageProps) {
   const [showCreate, setShowCreate] = useState(false);
   const [sortMode, setSortMode] = useState<TripSortMode>(() => readStoredTripSortMode());
@@ -236,14 +239,27 @@ export function TripListPage({
               旅行包导入与导出
             </h2>
           </div>
-          <button
-            type="button"
-            className="tg-btn tg-btn-sm tg-btn-primary"
-            onClick={onOpenImportExportHint}
-            data-testid="trips-open-transfer-btn"
-          >
-            打开导入导出
-          </button>
+          <div className="tg-sync-panel-actions">
+            {onOpenCloudSync && (
+              <button
+                type="button"
+                className="tg-btn tg-btn-sm tg-btn-soft"
+                onClick={onOpenCloudSync}
+                data-testid="trips-open-cloud-sync-btn"
+              >
+                <IconCloud size={15} />
+                Google Drive 云同步
+              </button>
+            )}
+            <button
+              type="button"
+              className="tg-btn tg-btn-sm tg-btn-primary"
+              onClick={onOpenImportExportHint}
+              data-testid="trips-open-transfer-btn"
+            >
+              打开导入导出
+            </button>
+          </div>
         </div>
         <p className="tg-subtitle" style={{ marginTop: 8 }}>
           导入行前导览包（ZIP/JSON）、一键导出双友好旅行包（含 AGENT_DIGEST.md 与归类媒体）、非破坏性导回 Agent 整理回忆，并支持一键复制规范提示词（详见 docs/package-spec.md）。

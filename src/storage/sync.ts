@@ -16,10 +16,35 @@ export interface SyncAuthResult {
 export interface SyncRemoteManifestEntry {
   tripId: string;
   title?: string;
+  destination?: string;
+  startDate?: string;
+  endDate?: string;
   updatedAt: IsoDateTimeString;
   schemaVersion: SchemaVersion;
   revision: string;
   mediaCount: number;
+  entryCount?: number;
+  byteSize?: number;
+  remoteFileId?: string;
+  remoteFileName?: string;
+  modifiedTime?: IsoDateTimeString;
+}
+
+export type SyncTransferPhase = 'packing' | 'uploading' | 'downloading' | 'importing';
+
+export interface SyncTransferProgress {
+  tripId: string;
+  phase: SyncTransferPhase;
+  loadedBytes: number;
+  totalBytes: number;
+  percent: number;
+}
+
+export interface SyncAccountInfo {
+  email?: string;
+  displayName?: string;
+  quotaUsedBytes?: number;
+  quotaLimitBytes?: number;
 }
 
 export type SyncConflictReason = 'diverged' | 'deleted-remotely' | 'schema-mismatch';
