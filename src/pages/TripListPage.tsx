@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   IconCheck,
   IconPackage,
@@ -10,6 +10,13 @@ import { CreateTripModal } from '../components/trips/CreateTripModal.tsx';
 import type { TripStorage } from '../storage/index.ts';
 import { THEME_LIST, THEME_PRESETS } from '../theme/index.ts';
 import type { ThemeId, TripArchive } from '../types/index.ts';
+import {
+  TRIP_SORT_OPTIONS,
+  readStoredTripSortMode,
+  sortTrips,
+  writeStoredTripSortMode,
+  type TripSortMode
+} from '../utils/index.ts';
 
 export interface TripListPageProps {
   trips: readonly TripArchive[];
@@ -35,6 +42,14 @@ export function TripListPage({
   onOpenImportExportHint
 }: TripListPageProps) {
   const [showCreate, setShowCreate] = useState(false);
+  const [sortMode, setSortMode] = useState<TripSortMode>(() => readStoredTripSortMode());
+
+  const sortedTrips = useMemo(() => sortTrips(trips, sortMode), [trips, sortMode]);
+
+  const handleSelectSortMode = (nextMode: TripSortMode) => {
+    setSortMode(nextMode);
+    writeStoredTripSortMode(nextMode);
+  };
 
   return (
     <div data-testid="trips-page">
@@ -57,12 +72,30 @@ export function TripListPage({
         <p className="tg-subtitle">
           每一趟旅行都是一册独立的本地手账，各自拥有专属的视觉主题、导览与媒体存储。
         </p>
+
+        <div className="tg-trip-sort-bar" data-testid="trip-sort-bar">
+          <span className="tg-trip-sort-label">共 {trips.length} 趟行程 · 排序</span>
+          <div className="tg-trip-sort-pills" role="group" aria-label="行程排序方式">
+            {TRIP_SORT_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className="tg-trip-sort-pill"
+                aria-pressed={sortMode === option.id}
+                data-testid={`trip-sort-${option.id}`}
+                onClick={() => handleSelectSortMode(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Trip Bookshelf */}
       <section style={{ marginBottom: 'var(--tg-space-5)' }} aria-label="已保存行程列表">
         <div className="tg-trip-grid">
-          {trips.map((trip) => {
+          {sortedTrips.map((trip) => {
             const isActive = trip.meta.id === activeTrip.meta.id;
             const preset = THEME_PRESETS[trip.meta.themeId];
             const highlightCount = trip.guide.places.reduce(

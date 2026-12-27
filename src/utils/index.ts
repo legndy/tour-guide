@@ -5,3 +5,4 @@ export * from './themeResolver.ts';
 export * from './labels.ts';
 export * from './kml.ts';
 export * from './mapGeometry.ts';
+export * from './tripSort.ts';

@@ -690,6 +690,60 @@
 }
 
 /* Trip bookshelf & theme studio */
+.tg-trip-sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tg-space-2);
+  margin-top: var(--tg-space-3);
+  padding-top: var(--tg-space-3);
+  border-top: 1px solid var(--tg-border-subtle);
+}
+
+.tg-trip-sort-label {
+  font-size: var(--tg-text-xs);
+  color: var(--tg-text-muted);
+  font-weight: 500;
+}
+
+.tg-trip-sort-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tg-trip-sort-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--tg-radius-pill);
+  border: 1px solid var(--tg-border-strong);
+  background-color: var(--tg-bg-surface);
+  color: var(--tg-text-secondary);
+  font-size: var(--tg-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--tg-transition-fast),
+    border-color var(--tg-transition-fast),
+    color var(--tg-transition-fast);
+}
+
+.tg-trip-sort-pill:hover {
+  border-color: var(--tg-accent-primary);
+  color: var(--tg-text-primary);
+}
+
+.tg-trip-sort-pill[aria-pressed='true'] {
+  background-color: var(--tg-accent-primary);
+  border-color: var(--tg-accent-primary);
+  color: var(--tg-text-on-accent);
+  font-weight: 600;
+}
+
 .tg-trip-grid {
   display: flex;
   flex-direction: column;
